@@ -312,6 +312,7 @@ svg.chart .row:hover .hbar, svg.chart .row:focus .hbar { fill: var(--ink); }
 .controls.inline { display: inline-flex; margin: 0; }
 table.tsort th { cursor: pointer; user-select: none; }
 table.tsort th:hover { color: var(--ink); }
+th.keepcase { text-transform: none; }
 tfoot td { font-weight: 600; border-top: 2px solid var(--line); color: var(--ink-2); }
 .teams-pick summary { cursor: pointer; color: var(--accent); font-size: 0.9rem; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }

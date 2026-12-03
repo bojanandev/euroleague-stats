@@ -138,8 +138,8 @@ Standings:
 
 - **Table**: the official table after any round (tie-breakers included), with places moved since
   the previous round, W–L, win%, games behind, points for and against, home and away records,
-  last 10, last 5 form, current streak, and the strength of the schedule still to play (average
-  win% of remaining opponents). Playoff (1–6) and play-in (7–10) places are marked.
+  last 10, last 5 form, current streak, and strength of schedule: SoS (average win% of all
+  remaining opponents), SoS5 and SoS10 (the next 5 and 10 opponents). Playoff (1–6) and play-in (7–10) places are marked.
 - **Splits**: home-only, away-only, last 5 rounds and last 10 rounds tables, computed from the
   results and ranked by wins, then point difference.
 - **Race chart**: every team's position after each round, with the top 4 or any team you pick

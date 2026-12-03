@@ -34,16 +34,22 @@
     for (let i = res.length - 1; i >= 0 && res[i].won === w; i--) k++;
     return (w ? 'W' : 'L') + k;
   }
-  // average win% (after round n) of opponents in rounds after n
+  // strength of schedule: average win% (after round n) of the opponents still to play after
+  // round n, in schedule order: all of them (SoS), and the next 5 and 10 (SoS5, SoS10)
   function scheduleAhead(n, pct) {
     const opp = {};
-    const add = function (t, o) { (opp[t] = opp[t] || []).push(pct[o]); };
-    D.games.forEach(function (g) { if (g[0] > n) { add(g[1], g[2]); add(g[2], g[1]); } });
-    D.ahead.forEach(function (g) { if (g[0] > n) { add(g[1], g[2]); add(g[2], g[1]); } });
+    const add = function (t, o, r, d) { (opp[t] = opp[t] || []).push([r, d, pct[o]]); };
+    D.games.forEach(function (g) { if (g[0] > n) { add(g[1], g[2], g[0], g[5]); add(g[2], g[1], g[0], g[5]); } });
+    D.ahead.forEach(function (g) { if (g[0] > n) { add(g[1], g[2], g[0], g[3]); add(g[2], g[1], g[0], g[3]); } });
+    const avg = function (list) {
+      const v = list.map(function (x) { return x[2]; }).filter(function (x) { return x !== undefined; });
+      return v.length ? v.reduce(function (a, b) { return a + b; }, 0) / v.length : NaN;
+    };
     const out = {};
     Object.keys(opp).forEach(function (t) {
-      const v = opp[t].filter(function (x) { return x !== undefined; });
-      out[t] = { avg: v.length ? v.reduce(function (a, b) { return a + b; }, 0) / v.length : NaN, n: opp[t].length };
+      const list = opp[t].sort(function (a, b) { return a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0); });
+      out[t] = { all: avg(list), s5: avg(list.slice(0, 5)), s10: avg(list.slice(0, 10)), n: list.length,
+        next: list.slice(0, 5).length };
     });
     return out;
   }
@@ -89,7 +95,8 @@
       r.gb = lead ? ((lead.w - r.w) + (r.l - lead.l)) / 2 : 0;
       r.move = prev[r.t] ? prev[r.t] - r.pos : 0;
       r.streak = off ? streak(r.t, n) : '';
-      r.sched = (sched[r.t] || {}).avg; r.left = (sched[r.t] || {}).n || 0;
+      const sc = sched[r.t] || {};
+      r.sos = sc.all; r.sos5 = sc.s5; r.sos10 = sc.s10; r.left = sc.n || 0;
     });
     // [key, label, text, sortValue, title]
     let cols = [
@@ -113,10 +120,14 @@
         ['l10', 'Last 10', function (r) { return r.l10.replace('-', '–'); }, function (r) { return parseInt(r.l10, 10); }],
         ['l5', 'Last 5', 'form', function (r) { return (r.l5.match(/W/g) || []).length; }],
         ['streak', 'Streak', function (r) { return r.streak; }, function (r) { return (r.streak[0] === 'W' ? 1 : -1) * parseInt(r.streak.slice(1) || '0', 10); }],
-        ['sched', 'Schedule ahead', function (r) { return r.left ? pct(r.sched, 1) : '–'; }, function (r) { return r.left ? r.sched : -1; },
-          'Average win% of remaining opponents (games left in brackets on hover)']);
+        ['sos', 'SoS', function (r) { return r.left ? pct(r.sos, 1) : '–'; }, function (r) { return r.left ? r.sos : -1; },
+          'Strength of schedule: average win% of all remaining opponents'],
+        ['sos5', 'SoS5', function (r) { return r.left ? pct(r.sos5, 1) : '–'; }, function (r) { return r.left ? r.sos5 : -1; },
+          'Strength of schedule over the next 5 games: average win% of those opponents'],
+        ['sos10', 'SoS10', function (r) { return r.left ? pct(r.sos10, 1) : '–'; }, function (r) { return r.left ? r.sos10 : -1; },
+          'Strength of schedule over the next 10 games: average win% of those opponents']);
     }
-    cols = cols.filter(function (c) { return c && (c[0] !== 'sched' || anyLeft); });
+    cols = cols.filter(function (c) { return c && (!/^sos/.test(c[0]) || anyLeft); });
     const nameCol = cols.findIndex(function (c) { return c[0] === 't'; });
     if (!cols.some(function (c) { return c[0] === state.sort; })) { state.sort = 'pos'; state.desc = false; }
     const sc = cols.find(function (c) { return c[0] === state.sort; });
@@ -134,10 +145,11 @@
       th.textContent = c[1]; th.scope = 'col'; th.tabIndex = 0;
       if (i !== nameCol) th.className = 'num';
       if (c[4]) th.title = c[4];
+      if (/^sos/.test(c[0])) th.classList.add('keepcase');
       if (c[0] === state.sort) th.setAttribute('aria-sort', state.desc ? 'descending' : 'ascending');
       const go = function () {
         if (state.sort === c[0]) state.desc = !state.desc;
-        else { state.sort = c[0]; state.desc = !/^(pos|t|l|gb|pa|sched)$/.test(c[0]); }
+        else { state.sort = c[0]; state.desc = !/^(pos|t|l|gb|pa|sos|sos5|sos10)$/.test(c[0]); }
         renderTable();
       };
       th.addEventListener('click', go);
@@ -171,7 +183,10 @@
         if (c[2] === 'form') { td.appendChild(form(r.l5)); return; }
         td.textContent = c[2](r);
         if (c[0] === 't') td.title = (D.teams[r.t] || {}).name || r.t;
-        if (c[0] === 'sched' && r.left) td.title = r.left + ' games left';
+        if (/^sos/.test(c[0]) && r.left) {
+          const k = c[0] === 'sos' ? r.left : Math.min(r.left, c[0] === 'sos5' ? 5 : 10);
+          td.title = k + (k === 1 ? ' game' : ' games') + (c[0] === 'sos' ? ' left' : '');
+        }
       });
     });
     const views = { official: 'Official standings after round ' + n + ', with movement since the previous round.',
