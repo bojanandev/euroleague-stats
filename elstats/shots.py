@@ -109,6 +109,7 @@ def render_shots(season: str, seasons: list[str]) -> str:
     <aside class="zone-panel" id="zone-panel" aria-live="polite"></aside>
   </div>
   <h3>By zone</h3>
+  <p class="muted">Click a column to sort, or a row to list its shooters.</p>
   <div class="table-wrap"><table id="zone-table"></table></div>
 </section>
 <noscript><p>This page needs JavaScript to draw the shot chart.</p></noscript>
