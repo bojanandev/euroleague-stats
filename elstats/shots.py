@@ -100,11 +100,14 @@ def render_shots(season: str, seasons: list[str]) -> str:
       <button type="button" data-view="dots" aria-pressed="false">Every shot</button>
     </div>
   </div>
-  <figure class="court-fig">
-    <div class="legend" id="legend"></div>
-    <div id="court"></div>
-    <figcaption id="caption"></figcaption>
-  </figure>
+  <div class="court-layout">
+    <figure class="court-fig">
+      <div class="legend" id="legend"></div>
+      <div id="court"></div>
+      <figcaption id="caption"></figcaption>
+    </figure>
+    <aside class="zone-panel" id="zone-panel" aria-live="polite"></aside>
+  </div>
   <h3>By zone</h3>
   <div class="table-wrap"><table id="zone-table"></table></div>
 </section>

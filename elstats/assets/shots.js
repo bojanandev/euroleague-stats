@@ -116,17 +116,28 @@
     return { svg: s, g: g };
   }
 
+  const HR = 48, SQ = Math.sqrt(3);
+  function hexOf(i) {  // axial hex coordinates of a shot's location
+    const qf = (SQ / 3 * S.x[i] - S.y[i] / 3) / HR, rf = (2 / 3 * S.y[i]) / HR;
+    let q = Math.round(qf), r = Math.round(rf);
+    const sf = -qf - rf, s = Math.round(sf);
+    const dq = Math.abs(q - qf), dr = Math.abs(r - rf), ds = Math.abs(s - sf);
+    if (dq > dr && dq > ds) q = -r - s; else if (dr > ds) r = -q - s;
+    return [q, r];
+  }
+  function isSel(kind, key) { return state.sel && state.sel.kind === kind && state.sel.key === key; }
+  function clickable(m, sel) {
+    m.addEventListener('click', function () { select(sel); });
+    m.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(sel); } });
+    m.classList.add('pick');
+  }
   function drawHex(g, idx, league) {
-    const R = 48, SQ = Math.sqrt(3);
+    const R = HR;
     const bins = {};
     idx.forEach(function (i) {
-      const qf = (SQ / 3 * S.x[i] - S.y[i] / 3) / R, rf = (2 / 3 * S.y[i]) / R;
-      let q = Math.round(qf), r = Math.round(rf);
-      const sf = -qf - rf, s = Math.round(sf);
-      const dq = Math.abs(q - qf), dr = Math.abs(r - rf), ds = Math.abs(s - sf);
-      if (dq > dr && dq > ds) q = -r - s; else if (dr > ds) r = -q - s;
+      const h = hexOf(i), q = h[0], r = h[1];
       const k = q + ',' + r;
-      const b = bins[k] || (bins[k] = { q: q, r: r, a: 0, m: 0, exp: 0 });
+      const b = bins[k] || (bins[k] = { q: q, r: r, a: 0, m: 0, exp: 0, k: k });
       b.a++; b.m += S.m[i]; b.exp += league[Z[i]];
     });
     const list = Object.keys(bins).map(function (k) { return bins[k]; });
@@ -146,14 +157,15 @@
       const fg = pct(b.m, b.a), exp = 100 * b.exp / b.a, diff = fg - exp;
       const m = el('g', { class: 'mark', tabindex: '0', 'data-tip': b.a + ' shots here · ' + b.m + ' made · FG ' + f1(fg) +
         '% vs ' + f1(exp) + '% for the league from the same zones (' + sgn(diff) + ')' });
-      m.appendChild(el('polygon', { class: 'hex ' + heat(diff), points: pts.join(' ') }));
+      m.appendChild(el('polygon', { class: 'hex ' + heat(diff) + (isSel('hex', b.k) ? ' sel' : ''), points: pts.join(' ') }));
+      clickable(m, { kind: 'hex', key: b.k });
       g.appendChild(m);
     });
     $('legend').innerHTML = '';
     legend([['cm2', '6+ pts worse'], ['cm1', '2–6 worse'], ['c0', 'within 2'], ['cp1', '2–6 better'], ['cp2', '6+ better']],
       'FG% vs league from the same zones:');
     $('caption').textContent = 'Each hexagon covers about a metre of court. Bigger hexagons mean more shots from that spot; ' +
-      'spots with fewer than ' + minN + ' shots are left out. Hover or tap a hexagon for its numbers.';
+      'spots with fewer than ' + minN + ' shots are left out. Hover a hexagon for its numbers; click it to list the players who shot from there.';
   }
   function drawZones(g, t, lg) {
     ZONES.forEach(function (z, k) {
@@ -162,14 +174,15 @@
       const fg = pct(s.m, s.a), diff = fg - pct(l.m, l.a);
       const m = el('g', { class: 'mark', tabindex: '0', 'data-tip': z[1] + ': ' + s.m + '/' + s.a + ', FG ' + f1(fg) + '% (league ' +
         f1(pct(l.m, l.a)) + '%) · ' + f1(pct(s.a, t.a)) + '% of shots (league ' + f1(pct(l.a, lg.a)) + '%)' });
-      m.appendChild(el('rect', { class: 'zone-badge ' + heat(diff), x: z[2] - 84, y: z[3] - 50, width: 168, height: 100, rx: 18 }));
+      m.appendChild(el('rect', { class: 'zone-badge ' + heat(diff) + (isSel('zone', k) ? ' sel' : ''), x: z[2] - 84, y: z[3] - 50, width: 168, height: 100, rx: 18 }));
       m.appendChild(el('text', { class: 'zone-pct', x: z[2], y: z[3] - 4, 'text-anchor': 'middle' }, f1(fg) + '%'));
       m.appendChild(el('text', { class: 'zone-n', x: z[2], y: z[3] + 34, 'text-anchor': 'middle' }, s.m + '/' + s.a));
+      clickable(m, { kind: 'zone', key: k });
       g.appendChild(m);
     });
     legend([['cm2', '6+ pts worse'], ['cm1', '2–6 worse'], ['c0', 'within 2'], ['cp1', '2–6 better'], ['cp2', '6+ better']],
       'FG% vs league in the zone:');
-    $('caption').textContent = 'Each badge shows FG% and made/attempted in that zone. Hover or tap for the league numbers and shot share.';
+    $('caption').textContent = 'Each badge shows FG% and made/attempted in that zone. Hover for the league numbers; click a zone to list its shooters.';
   }
   function drawDots(g, idx) {
     const tips = idx.length <= 2500;
@@ -180,11 +193,12 @@
         const m = el('g', { class: 'mark', 'data-tip': D.players[S.p[i]] + ' (' + tname(S.t[i]) + '): ' + (S.m[i] ? 'made ' : 'missed ') +
           S.v[i] + ' from ' + f1(Math.hypot(S.x[i], S.y[i]) / 100) + ' m' });
         m.appendChild(el('circle', attrs));
+        clickable(m, { kind: 'zone', key: Z[i] });
         g.appendChild(m);
       } else g.appendChild(el('circle', attrs));
     });
     legend([['made', 'Made'], ['miss', 'Missed']], '', true);
-    $('caption').textContent = idx.length + ' shots (the few from beyond 10 m are not drawn).' + (tips ? ' Hover or tap a dot for the shooter.' : ' Pick a team or player to see who took each shot.');
+    $('caption').textContent = idx.length + ' shots (the few from beyond 10 m are not drawn).' + (tips ? ' Hover a dot for the shooter; click it to list everyone who shot from its zone.' : ' Pick a team or player to see who took each shot.');
   }
   function legend(items, title, dots) {
     const L = $('legend');
@@ -208,6 +222,7 @@
     }
     const lg = tally(base), t = tally(idx);
     const leaguePct = lg.z.map(function (z) { return z.a ? z.m / z.a : 0; });
+    last = { idx: idx, league: leaguePct };
     // tiles
     const tiles = [
       ['FGA', String(t.a), state.team >= 0 || state.player >= 0 ? f1(100 * t.a / Math.max(1, lg.a), 1) + '% of league' : ''],
@@ -249,6 +264,11 @@
       const s = t.z[k], l = lg.z[k];
       const fg = pct(s.m, s.a), lf = pct(l.m, l.a);
       const tr = body.insertRow();
+      tr.className = 'pick' + (isSel('zone', k) ? ' sel' : '');
+      tr.tabIndex = 0;
+      tr.title = 'List the players who shot from here';
+      tr.addEventListener('click', function () { select({ kind: 'zone', key: k }); });
+      tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') select({ kind: 'zone', key: k }); });
       [z[1], s.m + '–' + s.a, f1(fg), f1(lf), s.a ? sgn(fg - lf) : '–', f1(pct(s.a, t.a)) + '%', f1(pct(l.a, lg.a)) + '%']
         .forEach(function (v, i) {
           const td = tr.insertCell(); td.textContent = v;
@@ -256,6 +276,93 @@
           if (i === 4 && s.a >= 10) td.className = 'num ' + (fg - lf >= 2 ? 'up' : fg - lf <= -2 ? 'down' : '');
         });
     });
+    renderPanel();
+  }
+
+  // ---------------------------------------------------------------- shooters panel
+  let last = { idx: [], league: [] };
+  function select(sel) {
+    state.sel = isSel(sel.kind, sel.key) ? null : sel;  // a second click closes it
+    render();
+    if (state.sel && window.matchMedia('(max-width: 900px)').matches) $('zone-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function renderPanel() {
+    const P = $('zone-panel');
+    P.textContent = '';
+    const sel = state.sel;
+    if (!sel) {
+      const p = document.createElement('p'); p.className = 'muted';
+      p.textContent = 'Click a zone, a hexagon, a shot or a row of the zone table to list everyone who shot from there, with their percentages.';
+      P.appendChild(p);
+      return;
+    }
+    const ids = last.idx.filter(function (i) {
+      if (sel.kind === 'zone') return Z[i] === sel.key;
+      const h = hexOf(i); return h[0] + ',' + h[1] === sel.key;
+    });
+    const by = {};
+    let a = 0, m = 0, exp = 0;
+    ids.forEach(function (i) {
+      const r = by[S.p[i]] || (by[S.p[i]] = { p: S.p[i], t: S.t[i], a: 0, m: 0, exp: 0 });
+      r.a++; r.m += S.m[i]; r.exp += last.league[Z[i]];
+      a++; m += S.m[i]; exp += last.league[Z[i]];
+    });
+    const rows = Object.keys(by).map(function (k) { return by[k]; });
+    const minA = 3;
+    rows.sort(state.panelSort === 'pct'
+      ? function (x, y) { return ((y.a >= minA) - (x.a >= minA)) || (y.m / y.a - x.m / x.a) || y.a - x.a; }
+      : function (x, y) { return y.a - x.a || y.m - x.m; });
+    const head = document.createElement('div'); head.className = 'panel-head';
+    const h = document.createElement('h3');
+    h.textContent = sel.kind === 'zone' ? ZONES[sel.key][1] : 'This spot';
+    const close = document.createElement('button'); close.type = 'button'; close.className = 'link-btn'; close.textContent = 'Close';
+    close.setAttribute('aria-label', 'Close the shooters list');
+    close.addEventListener('click', function () { state.sel = null; render(); });
+    head.appendChild(h); head.appendChild(close);
+    P.appendChild(head);
+    const sum = document.createElement('p'); sum.className = 'muted';
+    sum.textContent = a ? m + '/' + a + ', FG ' + f1(pct(m, a)) + '% (league ' + f1(100 * exp / a) + '%) · ' + rows.length +
+      (rows.length === 1 ? ' player' : ' players') + '. Follows the filters above.' : 'No shots from here with these filters.';
+    P.appendChild(sum);
+    if (!rows.length) return;
+    const segd = document.createElement('div'); segd.className = 'seg'; segd.setAttribute('role', 'group'); segd.setAttribute('aria-label', 'Sort shooters');
+    [['att', 'Most shots'], ['pct', 'Best FG%']].forEach(function (o) {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = o[1];
+      b.setAttribute('aria-pressed', String((state.panelSort || 'att') === o[0]));
+      b.addEventListener('click', function () { state.panelSort = o[0]; renderPanel(); });
+      segd.appendChild(b);
+    });
+    P.appendChild(segd);
+    const wrap = document.createElement('div'); wrap.className = 'table-wrap';
+    const tbl = document.createElement('table');
+    const hr = tbl.createTHead().insertRow();
+    ['Player', 'FGM–FGA', 'FG%', '±'].forEach(function (x, i) {
+      const th = document.createElement('th'); th.textContent = x; if (i) th.className = 'num';
+      if (i === 3) th.title = 'FG% minus the league FG% from the same zone';
+      hr.appendChild(th);
+    });
+    const body = tbl.createTBody();
+    rows.forEach(function (r) {
+      const tr = body.insertRow();
+      const fg = pct(r.m, r.a), d = fg - 100 * r.exp / r.a;
+      const td0 = tr.insertCell();
+      td0.textContent = D.players[r.p];
+      if (state.team < 0 || state.side === 'def') {
+        const t = document.createElement('small'); t.textContent = ' ' + tname(r.t); td0.appendChild(t);
+      }
+      [r.m + '–' + r.a, f1(fg), sgn(d)].forEach(function (v, i) {
+        const td = tr.insertCell(); td.textContent = v; td.className = 'num';
+        if (i === 2 && r.a >= minA) td.className = 'num ' + (d >= 2 ? 'up' : d <= -2 ? 'down' : '');
+      });
+      if (r.a < minA) tr.className = 'muted';
+    });
+    wrap.appendChild(tbl);
+    P.appendChild(wrap);
+    if (state.panelSort === 'pct') {
+      const n = document.createElement('p'); n.className = 'muted';
+      n.textContent = 'Players with fewer than ' + minA + ' shots from here are listed last.';
+      P.appendChild(n);
+    }
   }
 
   // ---------------------------------------------------------------- controls

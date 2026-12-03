@@ -162,6 +162,8 @@ Shot chart:
   12 court zones) and **every shot** (made and missed dots).
 - **Filters**: team, its shots taken or allowed, player, phase, home / away, last 5 or 10 games,
   2 or 3 pointers, and context (fast break, second chance, off turnovers).
+- Click a zone, hexagon, shot or zone-table row to open a side panel listing every player who shot
+  from there, with makes, attempts, FG% and the difference from the league in that zone.
 - Tiles for FGA, FG%, eFG%, points per shot, 3PA share and share at the rim, each with the league
   figure, and a by-zone table.
 
