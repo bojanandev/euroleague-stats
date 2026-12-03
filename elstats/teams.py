@@ -17,7 +17,6 @@ from html import escape
 import pandas as pd
 
 from . import report as R
-from .standings import nav
 
 # Box score columns carried for each side, in the order the page's data rows use.
 STATS = ["pts", "fg2m", "fg2a", "fg3m", "fg3a", "ftm", "fta", "oreb", "dreb", "reb",
@@ -67,8 +66,8 @@ def render_teams(season: str, seasons: list[str]) -> str:
                    f'{R.season_label(s)}</option>' for s in sorted(seasons, reverse=True))
     last = max((r[4] for r in rows), default="")
     body = f"""
+{R.tabs("Team stats", up="../", season=season)}
 <header class="page-head">
-  <nav class="crumbs">{nav(season, "Team stats")}</nav>
   <h1>EuroLeague {R.season_label(season)} team stats</h1>
   <p class="meta">{len(names)} teams · {len(rows) // 2} games · through {escape(last)}</p>
   <nav class="toc"><a href="#table">Table</a><a href="#charts">Charts</a></nav>

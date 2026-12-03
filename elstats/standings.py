@@ -43,22 +43,18 @@ def standings_data(season: str) -> dict:
     }
 
 
-def nav(season: str, here: str) -> str:
-    links = [("../index.html", "All rounds"), ("standings.html", "Standings"), ("teams.html", "Team stats")]
-    return " ".join(f'<a href="{h}"{" aria-current=page" if t == here else ""}>{t}</a>' for h, t in links)
-
-
-def render_standings(season: str, seasons: list[str]) -> str:
+def render_standings(season: str, seasons: list[str], up: str = "../") -> str:
+    """``up`` is the path to the site root: "../" for site/<season>/, "" for the home page."""
     data = standings_data(season)
     blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
     done = sorted({r[0] for r in data["table"]})
-    opts = "".join(f'<option value="../{s}/standings.html"{" selected" if s == season else ""}>'
+    opts = "".join(f'<option value="{up}{s}/standings.html"{" selected" if s == season else ""}>'
                    f'{R.season_label(s)}</option>' for s in sorted(seasons, reverse=True))
     po, pi = data["zones"]
     meta = (f"Regular season · after round {done[-1]} of {data['rounds']}" if done else "No standings yet")
     body = f"""
+{R.tabs("Standings", up=up, season=season)}
 <header class="page-head">
-  <nav class="crumbs">{nav(season, "Standings")}</nav>
   <h1>EuroLeague {R.season_label(season)} standings</h1>
   <p class="meta">{escape(meta)}</p>
   <nav class="toc"><a href="#table">Table</a><a href="#race">Race chart</a></nav>
@@ -100,5 +96,5 @@ def render_standings(season: str, seasons: list[str]) -> str:
   Built from the official EuroLeague data by <code>python -m elstats refresh</code>.</p>
 </footer>
 <script type="application/json" id="standings-data">{blob}</script>
-<script defer src="../assets/standings.js"></script>"""
-    return R.page(f"Standings · EuroLeague {R.season_label(season)}", body, depth=1)
+<script defer src="{up}assets/standings.js"></script>"""
+    return R.page(f"Standings · EuroLeague {R.season_label(season)}", body, depth=1 if up else 0)

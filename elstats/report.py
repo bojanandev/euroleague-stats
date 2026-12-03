@@ -182,6 +182,23 @@ def load_round(season: str, rnd: int, phase: str = "RS") -> RoundData:
     )
 
 
+def tabs(active: str, *, up: str = "", season: str | None = None) -> str:
+    """Site-wide tab bar: Standings, Team stats, Round reports.
+
+    ``up`` is the path back to the site root ("" or "../"). Season pages link to the same
+    season's other tabs; the latest season's standings live at the home page (index.html).
+    """
+    seasons = available_seasons()
+    latest = seasons[-1] if seasons else None
+    season = season or latest
+    items = [("Standings", f"{up}index.html" if season == latest else f"{up}{season}/standings.html"),
+             ("Team stats", f"{up}{season}/teams.html"),
+             ("Round reports", f"{up}rounds.html" + (f"#{season}" if season != latest else ""))]
+    links = "".join(f'<a href="{h}"{' aria-current="page"' if t == active else ""}>{t}</a>' for t, h in items)
+    return (f'<div class="site-bar"><a class="site-name" href="{up}index.html">EuroLeague stats</a>'
+            f'<nav class="tabs" aria-label="Sections">{links}</nav></div>')
+
+
 def _section(id_: str, title: str, *body: str) -> str:
     return f'<section id="{id_}"><h2>{escape(title)}</h2>{"".join(body)}</section>'
 
@@ -498,7 +515,7 @@ def render_round(season: str, rnd: int, phase: str = "RS", nav: dict | None = No
     links = []
     if nav.get("prev"):
         links.append(f'<a href="{nav["prev"]}">← Round {rnd - 1}</a>')
-    links.append('<a href="../index.html">All rounds</a>')
+    links.append('<a href="../rounds.html">All rounds</a>')
     if nav.get("next"):
         links.append(f'<a href="{nav["next"]}">Round {rnd + 1} →</a>')
     toc = "".join(f'<a href="#{i}">{t}</a>' for i, t in (
@@ -506,6 +523,7 @@ def render_round(season: str, rnd: int, phase: str = "RS", nav: dict | None = No
         if (i != "form" or form) and (i != "history" or history))
     title = f"Round {rnd} · EuroLeague {season_label(season)}"
     body = f"""
+{tabs("Round reports", up="../", season=season)}
 <header class="page-head">
   <nav class="crumbs">{' '.join(links)}</nav>
   <h1>EuroLeague {season_label(season)}, round {rnd}</h1>

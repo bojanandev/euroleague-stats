@@ -74,7 +74,7 @@ picked up again on the next run.
 ## Round report website
 
 `refresh` finishes by writing a web page for the latest complete round to
-`site/<season>/round-<nn>.html` and updating the index at `site/index.html`. Pages are plain
+`site/<season>/round-<nn>.html` and updating the round list at `site/rounds.html`. Pages are plain
 HTML with interactive charts (hover or tap a mark for details, click a table column to sort) and
 follow the system's light or dark mode. Open `site/index.html` locally, or see the published copy
 on GitHub Pages: a workflow (`.github/workflows/pages.yml`) publishes `site/` whenever it changes
@@ -128,8 +128,9 @@ python -m pytest
 
 ## Season pages: standings and team stats
 
-Each season also has a standings page (`site/<season>/standings.html`) and a team stats page
-(`site/<season>/teams.html`), linked from the index. `refresh` rebuilds the current season's
+The site has three tabs: **Standings** (the home page, `site/index.html`, shows the latest
+season), **Team stats** and **Round reports** (`site/rounds.html`). Each season has a standings
+page (`site/<season>/standings.html`) and a team stats page (`site/<season>/teams.html`). `refresh` rebuilds the current season's
 pages; `python -m elstats pages` rebuilds every season.
 
 Standings:

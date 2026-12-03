@@ -1,6 +1,7 @@
 """Static web site of round reports.
 
-    site/index.html                    every round, newest first, per season
+    site/index.html                    home page: the latest season's standings (first tab)
+    site/rounds.html                   every round report, newest first, per season
     site/<season>/round-<nn>.html      one page per round (see report.py)
     site/<season>/rounds.json          headline facts per round, used to build the index
     site/<season>/teams.html           team stats: table and charts with filters (see teams.py)
@@ -102,20 +103,25 @@ def build_index(site_dir: Path | None = None) -> Path:
             cards.append(f'<a class="card" href="{s}/{round_file(int(k))}"><div class="card-title">Round {k}</div>'
                          f'<div class="card-meta">{escape(f["when"])}</div>'
                          + "".join(f"<div class='card-line'>{x}</div>" for x in lines if x) + "</a>")
-        pills = [f'<a class="pill" href="{s}/{f}">{t}</a>' for f, t in
-                 (("standings.html", "Standings"), ("teams.html", "Team stats")) if (site_dir / s / f).exists()]
-        teams = f'<p class="pills">{" ".join(pills)}</p>' if pills else ""
-        blocks.append(f"<section><h2>{R.season_label(s)}</h2>{teams}<div class='cards'>{''.join(cards)}</div></section>")
+        if not cards:
+            continue
+        blocks.append(f"<section id='{s}'><h2>{R.season_label(s)}</h2><div class='cards'>{''.join(cards)}</div></section>")
     body = f"""
+{R.tabs("Round reports")}
 <header class="page-head">
   <h1>EuroLeague round reports</h1>
-  <p class="meta">Results, standout players, team form and comparisons with past seasons after every round,
-  plus standings and team stats pages for each season.</p>
+  <p class="meta">Results, standout players, team form and comparisons with past seasons after every round.</p>
 </header>
 <main>{''.join(blocks) or '<p>No rounds yet.</p>'}</main>
 <footer><p>Built from the official EuroLeague box scores by <code>python -m elstats refresh</code>.</p></footer>"""
+    (site_dir / "rounds.html").write_text(R.page("EuroLeague round reports", body))
+    # home page: the latest season's standings, the first tab
     path = site_dir / "index.html"
-    path.write_text(R.page("EuroLeague round reports", body))
+    on_disk = R.available_seasons()
+    if on_disk:
+        path.write_text(ST.render_standings(on_disk[-1], on_disk, up=""))
+    else:
+        path.write_text(R.page("EuroLeague stats", body))
     return path
 
 
@@ -272,7 +278,14 @@ tfoot td { font-weight: 600; border-top: 2px solid var(--line); color: var(--ink
 .chip { font-size: 0.84rem; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
 figure h3 { margin-top: 8px; }
 svg.chart .bar.flat { stroke: var(--base); }
-.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.site-bar { border-bottom: 1px solid var(--line); background: var(--surface); }
+.site-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 0 max(16px, calc((100% - 1040px) / 2 + 16px)); }
+.site-name { font-weight: 700; color: var(--ink); text-decoration: none; padding: 12px 0; }
+.tabs { display: flex; gap: 2px; overflow-x: auto; }
+.tabs a { padding: 12px 12px 10px; color: var(--ink-2); text-decoration: none; font-weight: 600; font-size: 0.92rem;
+  border-bottom: 2px solid transparent; white-space: nowrap; }
+.tabs a:hover { color: var(--ink); }
+.tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
 .crumbs a[aria-current] { color: var(--ink); text-decoration: none; font-weight: 600; }
 .sw.zone-po { background: var(--zone-po); border-radius: 2px; } .sw.zone-pi { background: var(--zone-pi); border-radius: 2px; }
 svg.race .band.po { fill: var(--zone-po); opacity: 0.08; } svg.race .band.pi { fill: var(--zone-pi); opacity: 0.12; }
