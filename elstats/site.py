@@ -7,8 +7,9 @@
     site/<season>/teams.html           team stats: table and charts with filters (see teams.py)
     site/<season>/standings.html       standings by round, splits and race chart (see standings.py)
     site/<season>/players.html         player stats: table, leaders and usage chart (see players.py)
+    site/<season>/shots.html           shot chart: hot spots, zones or every shot, by team (see shots.py)
     site/assets/site.css, site.js      shared styling, tooltips and table sorting
-    site/assets/{standings,players,teams}.js   the season pages' tables and charts
+    site/assets/{standings,players,teams,shots}.js   the season pages' tables and charts
 
 Plain files with relative links: open ``site/index.html`` locally, or publish the folder
 (the repo's GitHub Pages workflow does that on every push to main).
@@ -23,6 +24,7 @@ from pathlib import Path
 
 from . import report as R
 from . import players as PL
+from . import shots as SH
 from . import standings as ST
 from . import teams as T
 
@@ -66,11 +68,11 @@ def build_rounds(season: str, rounds: list[int] | None = None, site_dir: Path | 
 
 
 SEASON_PAGES = {"standings.html": ST.render_standings, "players.html": PL.render_players,
-                "teams.html": T.render_teams}
+                "teams.html": T.render_teams, "shots.html": SH.render_shots}
 
 
 def build_season_pages(seasons: list[str] | None = None, site_dir: Path | None = None) -> list[Path]:
-    """Write the standings, player stats and team stats pages for each season (default: every season on disk)."""
+    """Write the standings, player stats, team stats and shot chart pages for each season (default: every season on disk)."""
     site_dir = site_dir or SITE_DIR
     on_disk = R.available_seasons()
     written = []
@@ -133,7 +135,7 @@ def write_assets(site_dir: Path) -> None:
     a.mkdir(parents=True, exist_ok=True)
     (a / "site.css").write_text(CSS)
     (a / "site.js").write_text(JS)
-    for js in ("teams.js", "standings.js", "players.js"):
+    for js in ("teams.js", "standings.js", "players.js", "shots.js"):
         (a / js).write_text((Path(__file__).parent / "assets" / js).read_text())
     (site_dir / ".nojekyll").write_text("")
 
@@ -276,6 +278,23 @@ input[type="number"], input[type="search"] { font: inherit; font-size: 0.88rem; 
   border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; }
 input[type="number"] { width: 5.5em; } input[type="search"] { width: 12em; }
 svg.chart .hbar { fill: var(--accent); }
+
+.court-fig { max-width: 720px; }
+svg.court { background: var(--surface); border-radius: 10px; }
+svg.court .court-lines * { fill: none; stroke: var(--ink-2); stroke-width: 4; opacity: 0.7; }
+svg.court .hex { stroke: var(--surface); stroke-width: 3; }
+svg.court .mark:hover .hex, svg.court .mark:focus .hex, svg.court .mark:hover .zone-badge { stroke: var(--ink); stroke-width: 5; }
+.cm2 { --heat: var(--down); } .cm1 { --heat: color-mix(in srgb, var(--down) 55%, var(--base)); }
+.c0 { --heat: var(--base); } .cp1 { --heat: color-mix(in srgb, var(--up) 55%, var(--base)); } .cp2 { --heat: var(--up); }
+svg.court .hex, svg.court .zone-badge { fill: var(--heat); }
+svg.court .zone-badge { opacity: 0.92; }
+svg.court text.zone-pct { fill: #fff; font-size: 40px; font-weight: 700; }
+svg.court text.zone-n { fill: #fff; font-size: 28px; }
+svg.court .shot { stroke-width: 3; }
+svg.court .shot.made { fill: var(--accent); stroke: var(--surface); }
+svg.court .shot.miss { fill: none; stroke: var(--down); opacity: 0.75; }
+.sw.heat { background: var(--heat); border-radius: 2px; }
+.sw.dotsw.made { background: var(--accent); } .sw.dotsw.miss { background: none; border: 2px solid var(--down); }
 svg.chart .row:hover .hbar, svg.chart .row:focus .hbar { fill: var(--ink); }
 .controls.inline { display: inline-flex; margin: 0; }
 table.tsort th { cursor: pointer; user-select: none; }
