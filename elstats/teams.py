@@ -75,6 +75,8 @@ def render_teams(season: str, seasons: list[str]) -> str:
 <main>
 <section id="table">
   <h2>Team table</h2>
+  <details class="filters" id="filters" open>
+  <summary><span class="filters-title">Filters</span> <span class="muted" id="filter-summary"></span></summary>
   <div class="controls">
     <label>Season <select id="season-pick">{opts}</select></label>
     <label>Phase <select id="f-phase"></select></label>
@@ -83,6 +85,7 @@ def render_teams(season: str, seasons: list[str]) -> str:
       <option value="won">Wins</option><option value="lost">Losses</option>
       <option value="last5">Last 5</option><option value="last10">Last 10</option></select></label>
   </div>
+  </details>
   <div class="controls">
     <div class="seg" role="group" aria-label="Table view">
       <button type="button" data-view="basic" aria-pressed="true">Basic</button>

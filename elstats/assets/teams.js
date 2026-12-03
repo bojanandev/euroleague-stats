@@ -417,7 +417,15 @@
       sel.appendChild(op);
     });
   }
-  function render() { renderTable(); renderChart(); }
+  function render() { renderTable(); renderChart(); summarise(); }
+  // one-line summary of the active filters, shown next to the collapsible's title
+  function summarise() {
+    const bits = [D.label];
+    const ph = $('f-phase'), split = $('f-split');
+    if (D.phases.length > 1 && ph.selectedIndex >= 0) bits.push(ph.options[ph.selectedIndex].text);
+    bits.push(split.options[split.selectedIndex].text);
+    $('filter-summary').textContent = '· ' + bits.join(' · ');
+  }
 
   options($('f-phase'), (D.phases.length > 1 ? [['all', 'All phases']] : []).concat(D.phases), state.phase);
   if (state.phase === 'all' && D.phases.length === 1) state.phase = D.phases[0][0];
@@ -462,5 +470,10 @@
     chips.appendChild(l);
   });
 
+  const det = $('filters');
+  try { if (localStorage.getItem('el-team-filters') === 'closed') det.open = false; } catch (e) { /* storage unavailable */ }
+  det.addEventListener('toggle', function () {
+    try { localStorage.setItem('el-team-filters', det.open ? 'open' : 'closed'); } catch (e) { /* ignore */ }
+  });
   render();
 })();
