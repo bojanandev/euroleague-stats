@@ -1,5 +1,6 @@
 """Command line entry point.
 
+    python -m elstats refresh                   # after a gameday: fetch new games, rebuild, summarise
     python -m elstats sync                      # current season + 3 past ones
     python -m elstats sync --seasons current    # just this season (gameday refresh)
     python -m elstats sync --seasons 2025 --rounds 10 11
@@ -31,12 +32,20 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--rounds", nargs="*", type=int, help="only these rounds")
             p.add_argument("--force", action="store_true", help="re-download even if cached")
             p.add_argument("--workers", type=int, default=3)
+    p = sub.add_parser("refresh", help="gameday refresh of one season (default: current) with a summary")
+    p.add_argument("--season", help="season code or year; default: current season")
+    p.add_argument("--workers", type=int, default=3)
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING,
                         format="%(levelname)s %(message)s")
     client = Client()
+    if args.cmd == "refresh":
+        season = P.resolve_seasons(client, [args.season], 0)[0] if args.season else None
+        text, failed = P.refresh(client, season, args.workers)
+        print(text)
+        return 1 if failed else 0
     seasons = P.resolve_seasons(client, args.seasons, args.history)
     report = []
     for s in seasons:

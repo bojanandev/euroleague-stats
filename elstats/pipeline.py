@@ -23,13 +23,16 @@ from pathlib import Path
 
 import pandas as pd
 
+from . import advanced as A
 from . import transform as T
 from .client import GAME_FEEDS, Client, read_json, write_json
 
 log = logging.getLogger("elstats")
 
 DATA_DIR = Path(os.environ.get("ELSTATS_DATA_DIR", "data"))
-TABLES = ["games", "team_boxscores", "player_boxscores", "play_by_play", "shots", "standings"]
+BASE_TABLES = ["games", "team_boxscores", "player_boxscores", "play_by_play", "shots", "standings"]
+ADVANCED_TABLES = ["team_advanced", "player_advanced", "team_form", "player_season"]
+TABLES = BASE_TABLES + ADVANCED_TABLES
 
 
 def raw_dir(season: str) -> Path:
@@ -215,6 +218,8 @@ def build_season(season: str) -> dict[str, int]:
             front = ["season", "game_code", "phase", "round"]
             tables[name] = df[front + [c for c in df.columns if c not in front]]
 
+    tables.update(A.build(tables))
+
     out = processed_dir(season)
     out.mkdir(parents=True, exist_ok=True)
     counts = {}
@@ -223,6 +228,53 @@ def build_season(season: str) -> dict[str, int]:
         counts[name] = len(df)
     log.info("built %s %s", season, counts)
     return counts
+
+
+# --------------------------------------------------------------------------
+# Gameday refresh
+# --------------------------------------------------------------------------
+def played_codes(season: str) -> set[int]:
+    path = processed_dir(season) / "games.parquet"
+    if not path.exists():
+        return set()
+    g = pd.read_parquet(path, columns=["game_code", "played"])
+    return set(g.loc[g["played"], "game_code"].astype(int))
+
+
+def refresh(client: Client, season: str | None = None, workers: int = 3) -> tuple[str, int]:
+    """Fetch and rebuild one season (default: current) and describe what changed.
+
+    Returns (text summary, number of feeds that failed).
+    """
+    season = season or current_season(client)
+    before = played_codes(season)
+    fetched = fetch_season(client, season, workers=workers)
+    build_season(season)
+    games = pd.read_parquet(processed_dir(season) / "games.parquet")
+    new = games[games["played"] & ~games["game_code"].isin(before)].sort_values("utc_date")
+
+    lines = [f"{season} refresh: {len(new)} new game(s), "
+             f"{int(games['played'].sum())}/{len(games)} played this season."]
+    for (phase, rnd), g in new.groupby(["phase", "round"], sort=False):
+        lines.append(f"\n{phase} round {rnd}:")
+        for r in g.itertuples():
+            ot = f" ({r.ot_periods}OT)" if r.ot_periods else ""
+            lines.append(f"  {r.home_code} {int(r.home_score)}-{int(r.away_score)} {r.away_code}{ot}")
+    by_round = games.groupby(["phase", "round"], sort=False).agg(
+        played=("played", "sum"), total=("played", "size"), start=("utc_date", "min"))
+    done = by_round[by_round["played"] > 0]
+    if not done.empty:
+        (phase, rnd), last = done.index[-1], done.iloc[-1]
+        state = "complete" if last["played"] == last["total"] else "in progress"
+        lines.append(f"\nLatest round: {phase} round {rnd}, {int(last['played'])}/{int(last['total'])} played ({state}).")
+    upcoming = by_round[by_round["played"] == 0]
+    if not upcoming.empty:
+        (phase, rnd), nxt = upcoming.index[0], upcoming.iloc[0]
+        lines.append(f"Next: {phase} round {rnd}, {int(nxt['total'])} games from "
+                     f"{nxt['start'].strftime('%a %d %b %Y')}.")
+    if fetched["feeds_failed"]:
+        lines.append(f"\nWarning: {fetched['feeds_failed']} feed(s) failed; run refresh again to retry.")
+    return "\n".join(lines), fetched["feeds_failed"]
 
 
 # --------------------------------------------------------------------------
