@@ -1,0 +1,132 @@
+"""Player stats page: one interactive page per season, ``site/<season>/players.html``.
+
+Like the team stats page, it embeds one row per player per game played and
+``site/assets/players.js`` sums them in the browser, so every filter (phase, team, home / away,
+wins / losses, last N games, minimum games and minutes) and unit (per game, totals, per 40
+minutes) works from the same totals. USG%, TS% and eFG% follow docs/ADVANCED_STATS.md.
+"""
+from __future__ import annotations
+
+import json
+from html import escape
+
+import pandas as pd
+
+from . import report as R
+from .teams import PHASES
+
+STATS = ["pts", "fg2m", "fg2a", "fg3m", "fg3a", "ftm", "fta", "oreb", "dreb", "ast", "stl", "tov",
+         "blk", "pf", "fd", "pir", "pm"]
+
+
+def player_game_rows(season: str) -> dict:
+    pb = R.load("player_boxscores", season)
+    pb = pb[pb["minutes"] > 0].rename(columns={"fouls_drawn": "fd", "plus_minus": "pm"})
+    pa = R.load("player_advanced", season)[["game_code", "team_code", "player_id", "usage_poss", "team_usage_poss_on"]]
+    tb = R.load("team_boxscores", season)[["game_code", "team_code", "won"]]
+    g = R.load("games", season)[["game_code", "utc_date"]]
+    d = (pb.merge(pa, on=["game_code", "team_code", "player_id"], how="left")
+           .merge(tb, on=["game_code", "team_code"], how="left")
+           .merge(g, on="game_code", how="left")
+           .sort_values(["utc_date", "game_code"]))
+    # the last name a player appeared under, and the teams in the order he played for them
+    players = d.groupby("player_id")["player_name"].last()
+    pid = {p: i for i, p in enumerate(players.index)}
+    teams = sorted(d["team_code"].unique())
+    tid = {t: i for i, t in enumerate(teams)}
+    phases = [p for p in PHASES if p in set(d["phase"])]
+    cols = ["p", "t", "phase", "round", "home", "won", "start", "min", "upos", "tupos"] + STATS
+    rows = []
+    for r in d.itertuples(index=False):
+        rows.append([pid[r.player_id], tid[r.team_code], phases.index(r.phase), int(r.round), int(r.is_home),
+                     int(bool(r.won)), int(bool(r.is_starter)), round(float(r.minutes), 2),
+                     round(float(r.usage_poss), 2) if pd.notna(r.usage_poss) else 0,
+                     round(float(r.team_usage_poss_on), 2) if pd.notna(r.team_usage_poss_on) else 0]
+                    + [int(getattr(r, c)) for c in STATS])
+    games = R.load("games", season)
+    names = dict(zip(games["home_code"], games["home_name"])) | dict(zip(games["away_code"], games["away_name"]))
+    return {
+        "season": season, "label": R.season_label(season), "cols": cols, "rows": rows,
+        "players": [R.player_label(n) for n in players.values],
+        "teams": [[t, R.team_label(t, names)] for t in teams],
+        "phases": [[p, PHASES[p]] for p in phases],
+        "last": f"{pd.Timestamp(d['utc_date'].max()):%Y-%m-%d}" if len(d) else "",
+    }
+
+
+def render_players(season: str, seasons: list[str]) -> str:
+    data = player_game_rows(season)
+    blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
+    opts = "".join(f'<option value="../{s}/players.html"{" selected" if s == season else ""}>'
+                   f'{R.season_label(s)}</option>' for s in sorted(seasons, reverse=True))
+    body = f"""
+{R.tabs("Player stats", up="../", season=season)}
+<header class="page-head">
+  <h1>EuroLeague {R.season_label(season)} player stats</h1>
+  <p class="meta">{len(data["players"])} players · through {escape(data["last"])}</p>
+  <nav class="toc"><a href="#table">Table</a><a href="#charts">Charts</a></nav>
+</header>
+<main>
+<section id="table">
+  <h2>Player table</h2>
+  <div class="controls">
+    <label>Season <select id="season-pick">{opts}</select></label>
+    <label>Phase <select id="f-phase"></select></label>
+    <label>Team <select id="f-team"><option value="">All teams</option></select></label>
+    <label>Games <select id="f-split">
+      <option value="all">All games</option><option value="home">Home</option><option value="away">Away</option>
+      <option value="won">Wins</option><option value="lost">Losses</option>
+      <option value="last5">Last 5</option><option value="last10">Last 10</option></select></label>
+  </div>
+  <div class="controls">
+    <label>Min. games <input type="number" id="f-games" min="0" step="1" inputmode="numeric"></label>
+    <label>Min. minutes per game <input type="number" id="f-mins" min="0" step="1" value="10" inputmode="numeric"></label>
+    <label>Find <input type="search" id="f-name" placeholder="Player name"></label>
+  </div>
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Table view">
+      <button type="button" data-view="basic" aria-pressed="true">Basic</button>
+      <button type="button" data-view="shooting" aria-pressed="false">Shooting</button>
+      <button type="button" data-view="advanced" aria-pressed="false">Advanced</button>
+    </div>
+    <div class="seg" role="group" aria-label="Units" id="unit-seg">
+      <button type="button" data-unit="game" aria-pressed="true">Per game</button>
+      <button type="button" data-unit="total" aria-pressed="false">Totals</button>
+      <button type="button" data-unit="per40" aria-pressed="false">Per 40 min.</button>
+    </div>
+    <button type="button" class="link-btn" id="csv">Download CSV</button>
+  </div>
+  <p class="muted" id="table-note"></p>
+  <div class="table-wrap"><table class="tsort" id="player-table"></table></div>
+  <p><button type="button" class="link-btn" id="more" hidden>Show more</button></p>
+</section>
+<section id="charts">
+  <h2>Charts</h2>
+  <div class="controls">
+    <label>Leaders in <select id="c-stat"></select></label>
+    <label>Show <select id="c-n"><option>10</option><option selected>20</option><option>30</option></select></label>
+  </div>
+  <figure>
+    <h3 id="c-title"></h3>
+    <div id="leaders"></div>
+    <figcaption id="c-caption"></figcaption>
+  </figure>
+  <figure>
+    <h3>Usage and efficiency</h3>
+    <div id="scatter"></div>
+    <figcaption>Each dot is a player who passes the filters above. Right means more of his team's possessions used
+    while on court, higher means more efficient scoring. Dashed lines are averages of the players shown.
+    Players found with the search box are highlighted.</figcaption>
+  </figure>
+</section>
+<noscript><p>This page needs JavaScript to build its tables and charts.</p></noscript>
+</main>
+<footer>
+  <p>PIR is the EuroLeague's performance index rating. USG% = share of team possessions a player used while
+  on court: (FGA + 0.44 × FTA + TOV) ÷ the team's total while he played. TS% = PTS ÷ (2 × (FGA + 0.44 × FTA)).
+  eFG% = (FGM + 0.5 × 3PM) ÷ FGA. FT rate = FTA per 100 FGA. All rates come from summed totals over the
+  selected games. Built from the official EuroLeague box scores by <code>python -m elstats refresh</code>.</p>
+</footer>
+<script type="application/json" id="player-data">{blob}</script>
+<script defer src="../assets/players.js"></script>"""
+    return R.page(f"Player stats · EuroLeague {R.season_label(season)}", body, depth=1)

@@ -183,7 +183,7 @@ def load_round(season: str, rnd: int, phase: str = "RS") -> RoundData:
 
 
 def tabs(active: str, *, up: str = "", season: str | None = None) -> str:
-    """Site-wide tab bar: Standings, Team stats, Round reports.
+    """Site-wide tab bar: Standings, Player stats, Team stats, Round reports.
 
     ``up`` is the path back to the site root ("" or "../"). Season pages link to the same
     season's other tabs; the latest season's standings live at the home page (index.html).
@@ -192,6 +192,7 @@ def tabs(active: str, *, up: str = "", season: str | None = None) -> str:
     latest = seasons[-1] if seasons else None
     season = season or latest
     items = [("Standings", f"{up}index.html" if season == latest else f"{up}{season}/standings.html"),
+             ("Player stats", f"{up}{season}/players.html"),
              ("Team stats", f"{up}{season}/teams.html"),
              ("Round reports", f"{up}rounds.html" + (f"#{season}" if season != latest else ""))]
     links = "".join(f'<a href="{h}"{' aria-current="page"' if t == active else ""}>{t}</a>' for t, h in items)

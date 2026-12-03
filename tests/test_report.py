@@ -134,3 +134,19 @@ def test_standings_page(tmp_path: Path):
     tabs = home.split('class="tabs"')[1].split("</nav>")[0]
     assert tabs.index("Standings") < tabs.index("Team stats") < tabs.index("Round reports")
     assert 'href="rounds.html"' in tabs and 'aria-current="page">Standings' in tabs
+
+
+@needs_data
+def test_player_page(tmp_path: Path):
+    from elstats import players as PL
+    d = PL.player_game_rows("E2026")
+    c = {k: i for i, k in enumerate(d["cols"])}
+    tb = P.load("team_boxscores", "E2026")
+    # player points add up to team points
+    assert sum(r[c["pts"]] for r in d["rows"]) == tb["pts"].sum()
+    assert all(r[c["min"]] > 0 for r in d["rows"])
+    S.build_season_pages(["E2026"], site_dir=tmp_path)
+    html = (tmp_path / "E2026" / "players.html").read_text()
+    assert "EuroLeague 2026-27 player stats" in html and (tmp_path / "assets" / "players.js").exists()
+    tabs = html.split('class="tabs"')[1].split("</nav>")[0]
+    assert tabs.index("Standings") < tabs.index("Player stats") < tabs.index("Team stats") < tabs.index("Round reports")

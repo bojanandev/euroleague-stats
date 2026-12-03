@@ -46,7 +46,7 @@ python -m elstats refresh                    # after a gameday: new games in, al
 python -m elstats sync                       # current season + 3 past ones (first run takes about an hour)
 python -m elstats sync --seasons 2025 2026   # specific seasons
 python -m elstats build                      # rebuild tables from the local raw cache, no network
-python -m elstats pages                      # standings + team stats pages for every season, no network
+python -m elstats pages                      # standings, player and team stats pages for every season, no network
 ```
 
 `sync` is incremental. Raw API responses are cached in `data/raw/` (git-ignored); a finished
@@ -128,9 +128,10 @@ python -m pytest
 
 ## Season pages: standings and team stats
 
-The site has three tabs: **Standings** (the home page, `site/index.html`, shows the latest
-season), **Team stats** and **Round reports** (`site/rounds.html`). Each season has a standings
-page (`site/<season>/standings.html`) and a team stats page (`site/<season>/teams.html`). `refresh` rebuilds the current season's
+The site has four tabs: **Standings** (the home page, `site/index.html`, shows the latest
+season), **Player stats**, **Team stats** and **Round reports** (`site/rounds.html`). Each season
+has a standings page (`site/<season>/standings.html`), a player stats page
+(`site/<season>/players.html`) and a team stats page (`site/<season>/teams.html`). `refresh` rebuilds the current season's
 pages; `python -m elstats pages` rebuilds every season.
 
 Standings:
@@ -143,6 +144,16 @@ Standings:
   results and ranked by wins, then point difference.
 - **Race chart**: every team's position after each round, with the top 4 or any team you pick
   highlighted.
+
+Player stats:
+
+- **Table**: Basic (GP, GS, minutes, points, rebounds, assists, steals, blocks, turnovers, fouls,
+  PIR, +/−), Shooting (FG, 2P, 3P, FT, eFG%, TS%) and Advanced (USG%, TS%, eFG%, 3PA and FT
+  rates, AST/TOV, per-40 rates) views; per game, totals or per 40 minutes; CSV download.
+- **Filters**: season, phase, team, games (all, home, away, wins, losses, last 5, last 10),
+  minimum games and minutes per game, and a name search.
+- **Charts**: top 10/20/30 in any of 18 stats (shooting leaders need a minimum volume), and
+  usage vs true shooting for every player who passes the filters.
 
 Team stats:
 

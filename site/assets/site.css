@@ -131,6 +131,11 @@ select { max-width: 100%; }
 .link-btn:hover, .seg button:hover { border-color: var(--accent); }
 .controls[hidden], [hidden] { display: none !important; }
 .check { cursor: pointer; }
+input[type="number"], input[type="search"] { font: inherit; font-size: 0.88rem; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; }
+input[type="number"] { width: 5.5em; } input[type="search"] { width: 12em; }
+svg.chart .hbar { fill: var(--accent); }
+svg.chart .row:hover .hbar, svg.chart .row:focus .hbar { fill: var(--ink); }
 .controls.inline { display: inline-flex; margin: 0; }
 table.tsort th { cursor: pointer; user-select: none; }
 table.tsort th:hover { color: var(--ink); }
