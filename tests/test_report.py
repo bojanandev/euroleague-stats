@@ -80,3 +80,30 @@ def test_site_build(tmp_path: Path):
     assert 'href="E2026/round-14.html"' in index and index.index("Round 14") < index.index("Round 13")
     # round 13 links forward to 14
     assert 'href="round-14.html"' in (tmp_path / "E2026" / "round-13.html").read_text()
+
+
+@needs_data
+def test_team_rows_balance():
+    from elstats import teams as T
+    cols, rows, names = T.team_game_rows("E2026")
+    c = {k: i for i, k in enumerate(cols)}
+    assert len(names) == 20 and len(rows) % 2 == 0
+    # every game appears from both sides, mirrored
+    by = {(r[c["team"]], r[c["opp"]], r[c["date"]]): r for r in rows}
+    for (t, o, d), r in by.items():
+        mirror = by[(o, t, d)]
+        assert r[c["pts"]] == mirror[c["o_pts"]] and r[c["o_fg3a"]] == mirror[c["fg3a"]]
+    assert sum(r[c["pts"]] for r in rows) == sum(r[c["o_pts"]] for r in rows)
+
+
+@needs_data
+def test_team_page(tmp_path: Path):
+    S.build_teams(["E2026"], site_dir=tmp_path)
+    html = (tmp_path / "E2026" / "teams.html").read_text()
+    assert "EuroLeague 2026-27 team stats" in html and 'id="team-data"' in html
+    assert (tmp_path / "assets" / "teams.js").exists()
+    blob = html.split('id="team-data">')[1].split("</script>")[0]
+    data = json.loads(blob)
+    assert data["phases"] == [["RS", "Regular season"]] and len(data["teams"]) == 20
+    S.build_index(tmp_path)
+    assert 'href="E2026/teams.html"' in (tmp_path / "index.html").read_text()

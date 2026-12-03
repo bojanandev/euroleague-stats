@@ -13,14 +13,18 @@
   }
   function hide() { if (tip) tip.hidden = true; }
   if (tip) {
-    document.querySelectorAll('[data-tip]').forEach(function (el) {
-      el.addEventListener('pointermove', function (e) { show(el, e.clientX, e.clientY); });
-      el.addEventListener('pointerleave', hide);
-      el.addEventListener('focus', function () {
-        const b = el.getBoundingClientRect(); show(el, b.left + b.width / 2, b.top + b.height / 2);
-      });
-      el.addEventListener('blur', hide);
+    // delegated, so marks drawn later by page scripts get tooltips too
+    const target = function (e) { return e.target.closest ? e.target.closest('[data-tip]') : null; };
+    document.addEventListener('pointermove', function (e) {
+      const el = target(e);
+      if (el) show(el, e.clientX, e.clientY); else hide();
     });
+    document.addEventListener('focusin', function (e) {
+      const el = target(e);
+      if (!el) return;
+      const b = el.getBoundingClientRect(); show(el, b.left + b.width / 2, b.top + b.height / 2);
+    });
+    document.addEventListener('focusout', hide);
     window.addEventListener('scroll', hide, { passive: true });
   }
 

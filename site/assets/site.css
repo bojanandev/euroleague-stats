@@ -113,6 +113,35 @@ svg.chart .row:hover .hit, svg.chart .row:focus .hit { fill: var(--surface); }
 .card-line { font-size: 0.86rem; display: grid; grid-template-columns: 5.6em 1fr; gap: 6px; }
 .card-line .k { color: var(--ink-2); }
 
+.pill { display: inline-block; text-decoration: none; padding: 6px 14px; border: 1px solid var(--accent);
+  border-radius: 999px; font-size: 0.9rem; }
+.pill:hover { background: var(--surface); }
+
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 10px 0; font-size: 0.88rem; }
+.controls label { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
+select, .seg button, .link-btn { font: inherit; font-size: 0.88rem; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; }
+select { max-width: 100%; }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin-left: -1px; cursor: pointer; }
+.seg button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 8px 8px 0; }
+.seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.link-btn { cursor: pointer; color: var(--accent); }
+.link-btn:hover, .seg button:hover { border-color: var(--accent); }
+.controls[hidden], [hidden] { display: none !important; }
+.check { cursor: pointer; }
+.controls.inline { display: inline-flex; margin: 0; }
+table.tsort th { cursor: pointer; user-select: none; }
+table.tsort th:hover { color: var(--ink); }
+tfoot td { font-weight: 600; border-top: 2px solid var(--line); color: var(--ink-2); }
+.teams-pick summary { cursor: pointer; color: var(--accent); font-size: 0.9rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip { font-size: 0.84rem; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+figure h3 { margin-top: 8px; }
+svg.chart .bar.flat { stroke: var(--base); }
+svg.chart .halo { paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
+
 @media (max-width: 600px) {
   body { font-size: 14px; }
   h1 { font-size: 1.4rem; }
