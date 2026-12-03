@@ -3,7 +3,9 @@
     site/index.html                    every round, newest first, per season
     site/<season>/round-<nn>.html      one page per round (see report.py)
     site/<season>/rounds.json          headline facts per round, used to build the index
+    site/<season>/teams.html           team stats: table and charts with filters (see teams.py)
     site/assets/site.css, site.js      shared styling, tooltips and table sorting
+    site/assets/teams.js               the team stats page's tables and charts
 
 Plain files with relative links: open ``site/index.html`` locally, or publish the folder
 (the repo's GitHub Pages workflow does that on every push to main).
@@ -17,6 +19,7 @@ from html import escape
 from pathlib import Path
 
 from . import report as R
+from . import teams as T
 
 log = logging.getLogger("elstats")
 
@@ -52,17 +55,35 @@ def build_rounds(season: str, rounds: list[int] | None = None, site_dir: Path | 
                                                        "next": round_file(rnd + 1)})
             (out / round_file(rnd)).write_text(html)
     facts_path.write_text(json.dumps({str(k): facts[k] for k in sorted(facts)}, indent=1))
+    build_teams([season], site_dir)
     build_index(site_dir)
+    return written
+
+
+def build_teams(seasons: list[str] | None = None, site_dir: Path | None = None) -> list[Path]:
+    """Write the team stats page for each season (default: every season on disk)."""
+    site_dir = site_dir or SITE_DIR
+    on_disk = R.available_seasons()
+    written = []
+    for season in seasons or on_disk:
+        out = site_dir / season / "teams.html"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(T.render_teams(season, on_disk))
+        written.append(out)
+        log.info("wrote %s", out)
+    write_assets(site_dir)
     return written
 
 
 def build_index(site_dir: Path | None = None) -> Path:
     site_dir = site_dir or SITE_DIR
     write_assets(site_dir)
-    seasons = sorted((p.name for p in site_dir.iterdir() if (p / "rounds.json").exists()), reverse=True)
+    seasons = sorted((p.name for p in site_dir.iterdir()
+                      if (p / "rounds.json").exists() or (p / "teams.html").exists()), reverse=True)
     blocks = []
     for s in seasons:
-        facts = json.loads((site_dir / s / "rounds.json").read_text())
+        fp = site_dir / s / "rounds.json"
+        facts = json.loads(fp.read_text()) if fp.exists() else {}
         cards = []
         for k in sorted(facts, key=int, reverse=True):
             f = facts[k]
@@ -72,11 +93,14 @@ def build_index(site_dir: Path | None = None) -> Path:
             cards.append(f'<a class="card" href="{s}/{round_file(int(k))}"><div class="card-title">Round {k}</div>'
                          f'<div class="card-meta">{escape(f["when"])}</div>'
                          + "".join(f"<div class='card-line'>{x}</div>" for x in lines if x) + "</a>")
-        blocks.append(f"<section><h2>{R.season_label(s)}</h2><div class='cards'>{''.join(cards)}</div></section>")
+        teams = (f'<p><a class="pill" href="{s}/teams.html">Team stats: table and charts</a></p>'
+                 if (site_dir / s / "teams.html").exists() else "")
+        blocks.append(f"<section><h2>{R.season_label(s)}</h2>{teams}<div class='cards'>{''.join(cards)}</div></section>")
     body = f"""
 <header class="page-head">
   <h1>EuroLeague round reports</h1>
-  <p class="meta">Results, standout players, team form and comparisons with past seasons after every round.</p>
+  <p class="meta">Results, standout players, team form and comparisons with past seasons after every round,
+  plus a team stats page for each season.</p>
 </header>
 <main>{''.join(blocks) or '<p>No rounds yet.</p>'}</main>
 <footer><p>Built from the official EuroLeague box scores by <code>python -m elstats refresh</code>.</p></footer>"""
@@ -90,6 +114,7 @@ def write_assets(site_dir: Path) -> None:
     a.mkdir(parents=True, exist_ok=True)
     (a / "site.css").write_text(CSS)
     (a / "site.js").write_text(JS)
+    (a / "teams.js").write_text((Path(__file__).parent / "assets" / "teams.js").read_text())
     (site_dir / ".nojekyll").write_text("")
 
 
@@ -209,6 +234,35 @@ svg.chart .row:hover .hit, svg.chart .row:focus .hit { fill: var(--surface); }
 .card-line { font-size: 0.86rem; display: grid; grid-template-columns: 5.6em 1fr; gap: 6px; }
 .card-line .k { color: var(--ink-2); }
 
+.pill { display: inline-block; text-decoration: none; padding: 6px 14px; border: 1px solid var(--accent);
+  border-radius: 999px; font-size: 0.9rem; }
+.pill:hover { background: var(--surface); }
+
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 10px 0; font-size: 0.88rem; }
+.controls label { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
+select, .seg button, .link-btn { font: inherit; font-size: 0.88rem; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; }
+select { max-width: 100%; }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin-left: -1px; cursor: pointer; }
+.seg button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 8px 8px 0; }
+.seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.link-btn { cursor: pointer; color: var(--accent); }
+.link-btn:hover, .seg button:hover { border-color: var(--accent); }
+.controls[hidden], [hidden] { display: none !important; }
+.check { cursor: pointer; }
+.controls.inline { display: inline-flex; margin: 0; }
+table.tsort th { cursor: pointer; user-select: none; }
+table.tsort th:hover { color: var(--ink); }
+tfoot td { font-weight: 600; border-top: 2px solid var(--line); color: var(--ink-2); }
+.teams-pick summary { cursor: pointer; color: var(--accent); font-size: 0.9rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip { font-size: 0.84rem; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+figure h3 { margin-top: 8px; }
+svg.chart .bar.flat { stroke: var(--base); }
+svg.chart .halo { paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
+
 @media (max-width: 600px) {
   body { font-size: 14px; }
   h1 { font-size: 1.4rem; }
@@ -232,14 +286,18 @@ JS = """\
   }
   function hide() { if (tip) tip.hidden = true; }
   if (tip) {
-    document.querySelectorAll('[data-tip]').forEach(function (el) {
-      el.addEventListener('pointermove', function (e) { show(el, e.clientX, e.clientY); });
-      el.addEventListener('pointerleave', hide);
-      el.addEventListener('focus', function () {
-        const b = el.getBoundingClientRect(); show(el, b.left + b.width / 2, b.top + b.height / 2);
-      });
-      el.addEventListener('blur', hide);
+    // delegated, so marks drawn later by page scripts get tooltips too
+    const target = function (e) { return e.target.closest ? e.target.closest('[data-tip]') : null; };
+    document.addEventListener('pointermove', function (e) {
+      const el = target(e);
+      if (el) show(el, e.clientX, e.clientY); else hide();
     });
+    document.addEventListener('focusin', function (e) {
+      const el = target(e);
+      if (!el) return;
+      const b = el.getBoundingClientRect(); show(el, b.left + b.width / 2, b.top + b.height / 2);
+    });
+    document.addEventListener('focusout', hide);
     window.addEventListener('scroll', hide, { passive: true });
   }
 

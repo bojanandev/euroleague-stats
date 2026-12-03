@@ -46,6 +46,7 @@ python -m elstats refresh                    # after a gameday: new games in, al
 python -m elstats sync                       # current season + 3 past ones (first run takes about an hour)
 python -m elstats sync --seasons 2025 2026   # specific seasons
 python -m elstats build                      # rebuild tables from the local raw cache, no network
+python -m elstats teams                      # team stats pages for every season, no network
 ```
 
 `sync` is incremental. Raw API responses are cached in `data/raw/` (git-ignored); a finished
@@ -124,3 +125,24 @@ site/            round report website (committed, published by GitHub Pages)
 ```bash
 python -m pytest
 ```
+
+## Team stats pages
+
+Each season also has a team stats page, `site/<season>/teams.html`, linked from the index.
+`refresh` rebuilds the current season's page; `python -m elstats teams` rebuilds every season.
+
+- **Table**: Basic view (points, shooting, rebounds, assists, turnovers, steals, blocks, fouls) per
+  game, as season totals or per 100 possessions, for the team's own stats or what its opponents
+  did against it; Advanced view (possessions, pace, ratings, four factors for and against, TS%,
+  3PA rate, assist rates, steals + blocks). A league-average row sits underneath, columns sort on
+  click, and the current view downloads as CSV.
+- **Filters**: season, phase (regular season, play-in, playoffs, Final Four), and games (all, home,
+  away, wins, losses, last 5, last 10). They apply to the table and the charts.
+- **Charts**: ranked charts against the league average for ratings, pace, scoring, shooting,
+  rebounding, assists and turnovers; scatter plots for ORTG vs DRTG and 2P% vs 3P%; and a custom
+  builder (any stat per any stat, for either side, with an optional second metric for a
+  scatter). Teams can be hidden from the charts.
+
+The page carries one row per team per game and the browser sums them, so every rate is computed
+from totals over the selected games, using the formulas in
+[docs/ADVANCED_STATS.md](docs/ADVANCED_STATS.md).
