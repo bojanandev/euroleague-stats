@@ -279,7 +279,20 @@ input[type="number"], input[type="search"] { font: inherit; font-size: 0.88rem; 
 input[type="number"] { width: 5.5em; } input[type="search"] { width: 12em; }
 svg.chart .hbar { fill: var(--accent); }
 
-.court-fig { max-width: 720px; }
+.court-fig { max-width: 720px; margin: 8px 0; }
+.court-layout { display: grid; grid-template-columns: minmax(0, 600px) minmax(300px, 1fr); gap: 20px; align-items: start; }
+.zone-panel { background: var(--surface); border-radius: 12px; padding: 12px 14px; position: sticky; top: 12px;
+  max-height: calc(100vh - 24px); overflow-y: auto; margin-top: 8px; }
+.zone-panel h3 { margin: 0; }
+.zone-panel .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.zone-panel table { font-size: 0.85rem; } .zone-panel th, .zone-panel td { padding: 5px 6px; }
+.zone-panel tr.muted td { color: var(--ink-2); }
+.zone-panel td:first-child { white-space: normal; }
+.zone-panel .seg { margin: 4px 0 6px; }
+@media (max-width: 900px) { .court-layout { grid-template-columns: 1fr; } .zone-panel { position: static; max-height: none; } }
+svg.court .pick { cursor: pointer; }
+svg.court .hex.sel, svg.court .zone-badge.sel { stroke: var(--ink); stroke-width: 9; }
+tr.pick { cursor: pointer; } tr.pick.sel td { background: var(--surface); font-weight: 600; }
 svg.court { background: var(--surface); border-radius: 10px; }
 svg.court .court-lines * { fill: none; stroke: var(--ink-2); stroke-width: 4; opacity: 0.7; }
 svg.court .hex { stroke: var(--surface); stroke-width: 3; }
