@@ -3,7 +3,8 @@
 Personal EuroLeague analysis: round-by-round (gameday) look at the current season,
 with past seasons for context.
 
-This repo currently holds the data pipeline (step 1) and the gameday refresh with advanced stats (step 2). It pulls from the official
+This repo currently holds the data pipeline (step 1), the gameday refresh with advanced stats (step 2)
+and a round report with charts (step 3). It pulls from the official
 EuroLeague APIs (free, no key) and saves clean tables for the current season plus
 the three before it.
 
@@ -69,6 +70,31 @@ The EuroLeague CDN rate-limits bursts (HTTP 429), so requests are throttled to j
 second and retried with backoff. Any game whose feeds still fail is reported at the end and
 picked up again on the next run.
 
+## Round report
+
+`refresh` finishes by writing a short report on the latest complete round to
+`reports/<season>/round-<nn>/README.md`, with its charts next to it as PNGs (it renders on GitHub).
+To write one again without fetching anything:
+
+```bash
+python -m elstats report                     # latest complete round of the newest season
+python -m elstats report --round 14          # a specific round
+python -m elstats refresh --no-report        # refresh without the report
+```
+
+Sample: [reports/E2026/round-14](reports/E2026/round-14/README.md). Each report has:
+
+- **Results**: scores, margins, pace and each game's top performer; home record and the closest and
+  most lopsided games.
+- **Standout players**: the round's 10 best games by PIR with TS% and usage, compared with each
+  player's own average before the round; the biggest jumps and the quiet rounds from regular producers;
+  a usage vs true shooting chart.
+- **Team form**: standings with movement since the previous round, and season vs last-5 net rating
+  (table and chart), naming who is heating up and cooling off.
+- **Compared with past seasons**: league pace, offensive rating, 3-point rate and eFG% through the
+  same round in each season; what past teams with the same record after this round went on to do
+  (top 6 and top 10 finishes); best record and individual leaders at the same point.
+
 ## Layout
 
 ```
@@ -76,12 +102,14 @@ elstats/
   client.py      HTTP client for api-live.euroleague.net and live.euroleague.net
   transform.py   raw JSON -> tidy DataFrames
   advanced.py    possessions, ratings, four factors, usage, form tables
+  report.py      round report (Markdown + PNG charts)
   pipeline.py    incremental fetch, table build, load()
   __main__.py    CLI
 tests/           unit tests on saved API responses (pytest)
 docs/            data dictionary and advanced-stat formulas
 data/processed/  output tables (committed)
 data/raw/        API cache (not committed)
+reports/         round reports (committed)
 ```
 
 ## Tests
