@@ -17,24 +17,29 @@
 <main>
 <section id="chart">
   <div class="controls">
-    <label>Season <select id="season-pick"><option value="../E2026/shots.html">2026-27</option><option value="../E2025/shots.html" selected>2025-26</option><option value="../E2024/shots.html">2024-25</option><option value="../E2023/shots.html">2023-24</option></select></label>
     <label>Team <select id="f-team"><option value="-1">All teams</option></select></label>
     <div class="seg" role="group" aria-label="Whose shots" id="side-seg">
       <button type="button" data-side="off" aria-pressed="true">Shots taken</button>
       <button type="button" data-side="def" aria-pressed="false">Shots allowed</button>
     </div>
-    <label id="player-wrap">Player <select id="f-player"><option value="-1">All players</option></select></label>
   </div>
+  <details class="filters" id="filters">
+  <summary><span class="filters-title">Filters</span> <span class="muted" id="filter-summary"></span></summary>
   <div class="controls">
+    <label>Season <select id="season-pick"><option value="../E2026/shots.html">2026-27</option><option value="../E2025/shots.html" selected>2025-26</option><option value="../E2024/shots.html">2024-25</option><option value="../E2023/shots.html">2023-24</option></select></label>
+    <label id="player-wrap">Player <select id="f-player"><option value="-1">All players</option></select></label>
     <label>Phase <select id="f-phase"></select></label>
     <label>Games <select id="f-split">
       <option value="all">All games</option><option value="home">Home</option><option value="away">Away</option>
       <option value="last5">Last 5</option><option value="last10">Last 10</option></select></label>
+  </div>
+  <div class="controls">
     <label>Shots <select id="f-type"><option value="0">2 and 3 pointers</option><option value="2">2 pointers</option>
       <option value="3">3 pointers</option></select></label>
     <label>Context <select id="f-ctx"><option value="0">Any</option><option value="1">Fast break</option>
       <option value="2">Second chance</option><option value="4">Off turnovers</option></select></label>
   </div>
+  </details>
   <div class="tiles" id="tiles"></div>
   <div class="controls">
     <div class="seg" role="group" aria-label="Chart view">

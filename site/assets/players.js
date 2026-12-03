@@ -365,7 +365,7 @@
   });
   // remember whether the filters were collapsed (per viewer, best effort)
   const det = $('filters');
-  try { if (localStorage.getItem('el-player-filters') === 'closed') det.open = false; } catch (e) { /* storage unavailable */ }
+  try { if (localStorage.getItem('el-player-filters') === 'open') det.open = true; } catch (e) { /* storage unavailable */ }
   det.addEventListener('toggle', function () {
     try { localStorage.setItem('el-player-filters', det.open ? 'open' : 'closed'); } catch (e) { /* ignore */ }
   });

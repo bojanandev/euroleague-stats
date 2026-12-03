@@ -75,7 +75,7 @@ def render_teams(season: str, seasons: list[str]) -> str:
 <main>
 <section id="table">
   <h2>Team table</h2>
-  <details class="filters" id="filters" open>
+  <details class="filters" id="filters">
   <summary><span class="filters-title">Filters</span> <span class="muted" id="filter-summary"></span></summary>
   <div class="controls">
     <label>Season <select id="season-pick">{opts}</select></label>

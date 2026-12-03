@@ -298,6 +298,18 @@
         });
     });
     renderPanel();
+    summarise();
+  }
+  // one-line summary of the active filters, shown next to the collapsible's title
+  function summarise() {
+    const bits = [D.label];
+    function pick(id) { const el = $(id); return el.options[el.selectedIndex].text; }
+    if (!$('player-wrap').hidden && state.player >= 0) bits.push(D.players[state.player]);
+    if (D.phases.length > 1) bits.push(pick('f-phase'));
+    bits.push(pick('f-split'));
+    if (state.type) bits.push(pick('f-type'));
+    if (state.ctx) bits.push(pick('f-ctx'));
+    $('filter-summary').textContent = '· ' + bits.join(' · ');
   }
 
   // ---------------------------------------------------------------- shooters panel
@@ -427,5 +439,10 @@
   }
   seg('view'); seg('side');
   syncPlayer();
+  const det = $('filters');
+  try { if (localStorage.getItem('el-shot-filters') === 'open') det.open = true; } catch (e) { /* storage unavailable */ }
+  det.addEventListener('toggle', function () {
+    try { localStorage.setItem('el-shot-filters', det.open ? 'open' : 'closed'); } catch (e) { /* ignore */ }
+  });
   render();
 })();

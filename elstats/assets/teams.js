@@ -471,7 +471,7 @@
   });
 
   const det = $('filters');
-  try { if (localStorage.getItem('el-team-filters') === 'closed') det.open = false; } catch (e) { /* storage unavailable */ }
+  try { if (localStorage.getItem('el-team-filters') === 'open') det.open = true; } catch (e) { /* storage unavailable */ }
   det.addEventListener('toggle', function () {
     try { localStorage.setItem('el-team-filters', det.open ? 'open' : 'closed'); } catch (e) { /* ignore */ }
   });
