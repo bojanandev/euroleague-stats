@@ -171,6 +171,10 @@ table.tsort th { cursor: pointer; user-select: none; }
 table.tsort th:hover { color: var(--ink); }
 th.keepcase { text-transform: none; }
 tfoot td { font-weight: 600; border-top: 2px solid var(--line); color: var(--ink-2); }
+details.filters { border: 1px solid var(--line); border-radius: 10px; padding: 4px 12px; margin: 10px 0; }
+details.filters > summary { cursor: pointer; padding: 6px 0; font-size: 0.9rem; list-style-position: inside; }
+details.filters > summary .filters-title { font-weight: 600; color: var(--ink); }
+details.filters[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 .teams-pick summary { cursor: pointer; color: var(--accent); font-size: 0.9rem; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .chip { font-size: 0.84rem; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
