@@ -1,0 +1,275 @@
+"""Static web site of round reports.
+
+    site/index.html                    every round, newest first, per season
+    site/<season>/round-<nn>.html      one page per round (see report.py)
+    site/<season>/rounds.json          headline facts per round, used to build the index
+    site/assets/site.css, site.js      shared styling, tooltips and table sorting
+
+Plain files with relative links: open ``site/index.html`` locally, or publish the folder
+(the repo's GitHub Pages workflow does that on every push to main).
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+from html import escape
+from pathlib import Path
+
+from . import report as R
+
+log = logging.getLogger("elstats")
+
+SITE_DIR = Path(os.environ.get("ELSTATS_SITE_DIR", "site"))
+
+
+def round_file(rnd: int) -> str:
+    return f"round-{rnd:02d}.html"
+
+
+def build_rounds(season: str, rounds: list[int] | None = None, site_dir: Path | None = None) -> list[Path]:
+    """Write round pages (default: every complete round), then the index. Returns the pages written."""
+    site_dir = site_dir or SITE_DIR
+    done = R.complete_rounds(season)
+    rounds = sorted(rounds or done)
+    out = site_dir / season
+    out.mkdir(parents=True, exist_ok=True)
+    facts_path = out / "rounds.json"
+    facts = {int(k): v for k, v in json.loads(facts_path.read_text()).items()} if facts_path.exists() else {}
+    written = []
+    for rnd in rounds:
+        nav = {"prev": round_file(rnd - 1) if rnd - 1 in done else None,
+               "next": round_file(rnd + 1) if rnd + 1 in done else None}
+        html, f = R.render_round(season, rnd, nav=nav)
+        (out / round_file(rnd)).write_text(html)
+        facts[rnd] = f
+        written.append(out / round_file(rnd))
+        log.info("wrote %s", out / round_file(rnd))
+    # the previous round's page gains a "next" link once a new round exists
+    for rnd in {r - 1 for r in rounds} - set(rounds):
+        if rnd in done and (out / round_file(rnd)).exists():
+            html, f = R.render_round(season, rnd, nav={"prev": round_file(rnd - 1) if rnd - 1 in done else None,
+                                                       "next": round_file(rnd + 1)})
+            (out / round_file(rnd)).write_text(html)
+    facts_path.write_text(json.dumps({str(k): facts[k] for k in sorted(facts)}, indent=1))
+    build_index(site_dir)
+    return written
+
+
+def build_index(site_dir: Path | None = None) -> Path:
+    site_dir = site_dir or SITE_DIR
+    write_assets(site_dir)
+    seasons = sorted((p.name for p in site_dir.iterdir() if (p / "rounds.json").exists()), reverse=True)
+    blocks = []
+    for s in seasons:
+        facts = json.loads((site_dir / s / "rounds.json").read_text())
+        cards = []
+        for k in sorted(facts, key=int, reverse=True):
+            f = facts[k]
+            lines = [f"<span class='k'>Leader</span><span>{escape(f['leader'])}</span>" if f.get("leader") else "",
+                     f"<span class='k'>Best game</span><span>{escape(f['top'])}</span>" if f.get("top") else "",
+                     f"<span class='k'>Closest</span><span>{f['closest']}</span>" if f.get("closest") else ""]
+            cards.append(f'<a class="card" href="{s}/{round_file(int(k))}"><div class="card-title">Round {k}</div>'
+                         f'<div class="card-meta">{escape(f["when"])}</div>'
+                         + "".join(f"<div class='card-line'>{x}</div>" for x in lines if x) + "</a>")
+        blocks.append(f"<section><h2>{R.season_label(s)}</h2><div class='cards'>{''.join(cards)}</div></section>")
+    body = f"""
+<header class="page-head">
+  <h1>EuroLeague round reports</h1>
+  <p class="meta">Results, standout players, team form and comparisons with past seasons after every round.</p>
+</header>
+<main>{''.join(blocks) or '<p>No rounds yet.</p>'}</main>
+<footer><p>Built from the official EuroLeague box scores by <code>python -m elstats refresh</code>.</p></footer>"""
+    path = site_dir / "index.html"
+    path.write_text(R.page("EuroLeague round reports", body))
+    return path
+
+
+def write_assets(site_dir: Path) -> None:
+    a = site_dir / "assets"
+    a.mkdir(parents=True, exist_ok=True)
+    (a / "site.css").write_text(CSS)
+    (a / "site.js").write_text(JS)
+    (site_dir / ".nojekyll").write_text("")
+
+
+CSS = """\
+:root {
+  color-scheme: light;
+  --bg: #ffffff; --surface: #f6f6f4; --ink: #191919; --ink-2: #666666; --line: #e4e4e0;
+  --accent: #257de0; --up: #257de0; --down: #ec4647; --base: #ababab;
+  --win: #e3efe5; --win-ink: #1d6b2a; --loss: #f8e3e3; --loss-ink: #a42e2e;
+  --zone-po: #257de0; --zone-pi: #84b9f3;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #161616; --surface: #202020; --ink: #efefef; --ink-2: #9c9c9c; --line: #333333;
+    --accent: #338ced; --up: #338ced; --down: #eb6263; --base: #6f6f6f;
+    --win: #1d3322; --win-ink: #8fd19c; --loss: #3a2020; --loss-ink: #f0a0a0;
+    --zone-po: #338ced; --zone-pi: #1b64be;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #161616; --surface: #202020; --ink: #efefef; --ink-2: #9c9c9c; --line: #333333;
+  --accent: #338ced; --up: #338ced; --down: #eb6263; --base: #6f6f6f;
+  --win: #1d3322; --win-ink: #8fd19c; --loss: #3a2020; --loss-ink: #f0a0a0;
+  --zone-po: #338ced; --zone-pi: #1b64be;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page-head, main, footer { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+.page-head { padding-top: 24px; }
+h1 { font-size: 1.75rem; line-height: 1.2; margin: 8px 0 4px; letter-spacing: -0.01em; }
+h2 { font-size: 1.3rem; margin: 40px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+h3 { font-size: 1.02rem; margin: 24px 0 6px; }
+p { margin: 8px 0; }
+a { color: var(--accent); }
+.meta, .muted, figcaption, .lede { color: var(--ink-2); }
+.lede { max-width: 70ch; }
+small { color: var(--ink-2); }
+ul { padding-left: 20px; }
+li { margin: 4px 0; }
+code { font-size: 0.9em; }
+.crumbs { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.9rem; }
+.toc { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0 0; }
+.toc a { text-decoration: none; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px;
+  font-size: 0.85rem; color: var(--ink); }
+.toc a:hover { border-color: var(--accent); }
+footer { margin-top: 48px; padding-bottom: 32px; border-top: 1px solid var(--line); color: var(--ink-2);
+  font-size: 0.85rem; }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 8px 0 16px; }
+.tile { background: var(--surface); border-radius: 10px; padding: 10px 14px; }
+.tile-label { font-size: 0.78rem; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.04em; }
+.tile-value { font-size: 1.6rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.tile-sub { font-size: 0.8rem; color: var(--ink-2); }
+
+.table-wrap { overflow-x: auto; margin: 8px 0; -webkit-overflow-scrolling: touch; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+th { font-size: 0.78rem; color: var(--ink-2); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+.num { text-align: right; }
+tbody tr:hover { background: var(--surface); }
+table.sortable th { cursor: pointer; user-select: none; }
+table.sortable th:hover { color: var(--ink); }
+th[aria-sort="ascending"]::after { content: " ▲"; }
+th[aria-sort="descending"]::after { content: " ▼"; }
+.up { color: var(--up); } .down { color: var(--down); }
+.pos { display: inline-block; min-width: 1.6em; padding-right: 6px; border-right: 3px solid transparent; }
+.pos.z-po { border-right-color: var(--zone-po); } .pos.z-pi { border-right-color: var(--zone-pi); }
+.form { display: inline-flex; gap: 2px; }
+.res { font-style: normal; font-size: 0.72rem; font-weight: 700; width: 1.45em; text-align: center;
+  border-radius: 4px; line-height: 1.5; }
+.res.w { background: var(--win); color: var(--win-ink); } .res.l { background: var(--loss); color: var(--loss-ink); }
+
+figure { margin: 20px 0; }
+figcaption { font-size: 0.82rem; margin-top: 4px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.82rem; color: var(--ink-2); margin-bottom: 4px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--base); }
+.sw.hi, .sw.up { background: var(--accent); } .sw.down { background: var(--down); }
+
+.chart-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.chart-wrap svg.chart { min-width: 560px; }
+svg.chart .ref-label { paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
+svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
+svg.chart text { fill: var(--ink-2); font-size: 11px; font-family: inherit; }
+svg.chart .label, svg.chart .value { fill: var(--ink); font-size: 11px; }
+svg.chart .name { fill: var(--ink); font-size: 12px; }
+svg.chart .panel-title { fill: var(--ink); font-weight: 600; font-size: 12px; }
+svg.chart .axis-label { font-size: 11.5px; }
+svg.chart .grid { stroke: var(--line); stroke-width: 1; }
+svg.chart .zero { stroke: var(--ink-2); stroke-width: 1; }
+svg.chart .ref { stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 4 3; }
+svg.chart .trend { fill: none; stroke: var(--base); stroke-width: 2; }
+svg.chart .dot { fill: var(--base); stroke: var(--bg); stroke-width: 1.5; }
+svg.chart .dot.hi, svg.chart .dot.up { fill: var(--accent); stroke-width: 2; }
+svg.chart .dot.down { fill: var(--down); stroke-width: 2; }
+svg.chart .bar { stroke-width: 2.5; stroke-linecap: round; }
+svg.chart .bar.up { stroke: var(--up); } svg.chart .bar.down { stroke: var(--down); }
+svg.chart .hit { fill: transparent; }
+svg.chart .mark { cursor: default; outline: none; }
+svg.chart .mark:hover .dot, svg.chart .mark:focus .dot { stroke: var(--ink); }
+svg.chart .row:hover .hit, svg.chart .row:focus .hit { fill: var(--surface); }
+
+#tip { position: fixed; z-index: 10; pointer-events: none; max-width: min(320px, calc(100vw - 24px));
+  background: var(--ink); color: var(--bg); font-size: 0.8rem; line-height: 1.4; padding: 6px 9px;
+  border-radius: 6px; box-shadow: 0 2px 10px rgba(0,0,0,0.2); }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.card { display: block; text-decoration: none; color: var(--ink); background: var(--surface);
+  border: 1px solid transparent; border-radius: 12px; padding: 12px 14px; }
+.card:hover { border-color: var(--accent); }
+.card-title { font-weight: 650; font-size: 1.05rem; }
+.card-meta { color: var(--ink-2); font-size: 0.82rem; margin-bottom: 6px; }
+.card-line { font-size: 0.86rem; display: grid; grid-template-columns: 5.6em 1fr; gap: 6px; }
+.card-line .k { color: var(--ink-2); }
+
+@media (max-width: 600px) {
+  body { font-size: 14px; }
+  h1 { font-size: 1.4rem; }
+  th, td { padding: 5px 7px; }
+}
+"""
+
+JS = """\
+// Tooltips for chart marks (hover, keyboard focus, tap) and click-to-sort tables.
+(function () {
+  const tip = document.getElementById('tip');
+  function show(el, x, y) {
+    tip.textContent = el.getAttribute('data-tip');
+    tip.hidden = false;
+    const r = tip.getBoundingClientRect();
+    let left = x + 14, top = y + 14;
+    if (left + r.width > window.innerWidth - 8) left = x - r.width - 14;
+    if (left < 8) left = 8;
+    if (top + r.height > window.innerHeight - 8) top = y - r.height - 14;
+    tip.style.left = left + 'px'; tip.style.top = top + 'px';
+  }
+  function hide() { if (tip) tip.hidden = true; }
+  if (tip) {
+    document.querySelectorAll('[data-tip]').forEach(function (el) {
+      el.addEventListener('pointermove', function (e) { show(el, e.clientX, e.clientY); });
+      el.addEventListener('pointerleave', hide);
+      el.addEventListener('focus', function () {
+        const b = el.getBoundingClientRect(); show(el, b.left + b.width / 2, b.top + b.height / 2);
+      });
+      el.addEventListener('blur', hide);
+    });
+    window.addEventListener('scroll', hide, { passive: true });
+  }
+
+  function value(td) {
+    const t = td.textContent.trim().replace('\\u2212', '-').replace('%', '');
+    if (t === '' || t === '\\u2013') return null;
+    const m = t.match(/^[-+]?\\d+(\\.\\d+)?/);
+    return m && /^[-+]?[\\d.]+(\\u2013\\d+)?$/.test(t.split(' ')[0]) ? parseFloat(m[0]) : t.toLowerCase();
+  }
+  document.querySelectorAll('table.sortable').forEach(function (table) {
+    const ths = table.querySelectorAll('th');
+    ths.forEach(function (th, i) {
+      th.tabIndex = 0;
+      function sort() {
+        const desc = th.getAttribute('aria-sort') !== 'descending';
+        ths.forEach(function (h) { h.removeAttribute('aria-sort'); });
+        th.setAttribute('aria-sort', desc ? 'descending' : 'ascending');
+        const body = table.tBodies[0];
+        const rows = Array.from(body.rows);
+        rows.sort(function (a, b) {
+          const x = value(a.cells[i]), y = value(b.cells[i]);
+          if (x === null) return 1; if (y === null) return -1;
+          const c = (typeof x === 'number' && typeof y === 'number') ? x - y : String(x).localeCompare(String(y));
+          return desc ? -c : c;
+        });
+        rows.forEach(function (r) { body.appendChild(r); });
+      }
+      th.addEventListener('click', sort);
+      th.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sort(); } });
+    });
+  });
+})();
+"""

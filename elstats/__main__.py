@@ -5,7 +5,8 @@
     python -m elstats sync --seasons current    # just this season (gameday refresh)
     python -m elstats sync --seasons 2025 --rounds 10 11
     python -m elstats build --seasons E2024     # rebuild tables from cached raw JSON
-    python -m elstats report --round 14         # round report from the local tables (no network)
+    python -m elstats report --round 14         # round web page from the local tables (no network)
+    python -m elstats report --all              # every complete round of the season
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ import sys
 
 from . import pipeline as P
 from . import report as R
+from . import site as S
 from .client import Client
 
 
@@ -37,18 +39,25 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("refresh", help="gameday refresh of one season (default: current) with a summary")
     p.add_argument("--season", help="season code or year; default: current season")
     p.add_argument("--workers", type=int, default=3)
-    p.add_argument("--no-report", action="store_true", help="skip writing the round report")
-    p = sub.add_parser("report", help="write the round report (default: latest complete round)")
+    p.add_argument("--no-report", action="store_true", help="skip writing the round report page")
+    p = sub.add_parser("report", help="write round report pages into site/ (default: latest complete round)")
     p.add_argument("--season", help="season code or year; default: newest season on disk")
-    p.add_argument("--round", type=int, help="regular-season round; default: latest complete one")
+    p.add_argument("--round", type=int, nargs="*", help="regular-season round(s); default: latest complete one")
+    p.add_argument("--all", action="store_true", help="every complete round of the season")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING,
                         format="%(levelname)s %(message)s")
     if args.cmd == "report":
-        season = _season_code(args.season) if args.season else None
-        print(f"Report: {R.build_report(season, args.round)}")
+        season = _season_code(args.season) if args.season else R.available_seasons()[-1]
+        rounds = R.complete_rounds(season) if args.all else (args.round or [R.latest_complete_round(season)])
+        if rounds == [None]:
+            print(f"{season} has no complete round yet.")
+            return 1
+        for path in S.build_rounds(season, rounds):
+            print(f"Wrote {path}")
+        print(f"Index: {S.SITE_DIR / 'index.html'}")
         return 0
     client = Client()
     if args.cmd == "refresh":
@@ -60,7 +69,9 @@ def main(argv: list[str] | None = None) -> int:
             if R.latest_complete_round(season) is None:
                 print("\nNo complete round yet, so no report.")
             else:
-                print(f"\nRound report: {R.build_report(season)}")
+                R.clear_cache()
+                pages = S.build_rounds(season, [R.latest_complete_round(season)])
+                print(f"\nRound report: {pages[0]} (index: {S.SITE_DIR / 'index.html'})")
         return 1 if failed else 0
     seasons = P.resolve_seasons(client, args.seasons, args.history)
     report = []
