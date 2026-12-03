@@ -46,7 +46,7 @@ python -m elstats refresh                    # after a gameday: new games in, al
 python -m elstats sync                       # current season + 3 past ones (first run takes about an hour)
 python -m elstats sync --seasons 2025 2026   # specific seasons
 python -m elstats build                      # rebuild tables from the local raw cache, no network
-python -m elstats pages                      # standings, player and team stats pages for every season, no network
+python -m elstats pages                      # standings, player, team and shot pages for every season, no network
 ```
 
 `sync` is incremental. Raw API responses are cached in `data/raw/` (git-ignored); a finished
@@ -128,10 +128,10 @@ python -m pytest
 
 ## Season pages: standings and team stats
 
-The site has four tabs: **Standings** (the home page, `site/index.html`, shows the latest
-season), **Player stats**, **Team stats** and **Round reports** (`site/rounds.html`). Each season
-has a standings page (`site/<season>/standings.html`), a player stats page
-(`site/<season>/players.html`) and a team stats page (`site/<season>/teams.html`). `refresh` rebuilds the current season's
+The site has five tabs: **Standings** (the home page, `site/index.html`, shows the latest
+season), **Player stats**, **Team stats**, **Shot chart** and **Round reports**
+(`site/rounds.html`). Each season has a standings page (`site/<season>/standings.html`), a player
+stats page (`players.html`), a team stats page (`teams.html`) and a shot chart (`shots.html`). `refresh` rebuilds the current season's
 pages; `python -m elstats pages` rebuilds every season.
 
 Standings:
@@ -154,6 +154,16 @@ Player stats:
   minimum games and minutes per game, and a name search.
 - **Charts**: top 10/20/30 in any of 18 stats (shooting leaders need a minimum volume), and
   usage vs true shooting for every player who passes the filters.
+
+Shot chart:
+
+- A half court with three views: **hot spots** (hexagons sized by how often a spot is used and
+  coloured by FG% against the league from the same zones), **zones** (FG% and made/attempted in
+  12 court zones) and **every shot** (made and missed dots).
+- **Filters**: team, its shots taken or allowed, player, phase, home / away, last 5 or 10 games,
+  2 or 3 pointers, and context (fast break, second chance, off turnovers).
+- Tiles for FGA, FG%, eFG%, points per shot, 3PA share and share at the rim, each with the league
+  figure, and a by-zone table.
 
 Team stats:
 

@@ -150,3 +150,19 @@ def test_player_page(tmp_path: Path):
     assert "EuroLeague 2026-27 player stats" in html and (tmp_path / "assets" / "players.js").exists()
     tabs = html.split('class="tabs"')[1].split("</nav>")[0]
     assert tabs.index("Standings") < tabs.index("Player stats") < tabs.index("Team stats") < tabs.index("Round reports")
+
+
+@needs_data
+def test_shot_page(tmp_path: Path):
+    from elstats import shots as SH
+    d = SH.shot_data("E2026")
+    c = d["cols"]
+    n = len(c["x"])
+    assert n > 1000 and all(len(v) == n for v in c.values())
+    assert set(c["v"]) == {2, 3} and set(c["m"]) <= {0, 1}
+    assert min(c["o"]) >= 0                     # every shot has an opponent
+    S.build_season_pages(["E2026"], site_dir=tmp_path)
+    html = (tmp_path / "E2026" / "shots.html").read_text()
+    assert "EuroLeague 2026-27 shot chart" in html and (tmp_path / "assets" / "shots.js").exists()
+    tabs = html.split('class="tabs"')[1].split("</nav>")[0]
+    assert tabs.index("Team stats") < tabs.index("Shot chart") < tabs.index("Round reports")
