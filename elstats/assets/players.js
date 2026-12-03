@@ -306,6 +306,19 @@
     renderTable(qual.filter(matches));
     renderLeaders(qual);
     renderScatter(qual);
+    summarise();
+  }
+  // one-line summary of the active filters, shown next to the collapsible's title
+  function summarise() {
+    const bits = [D.label];
+    if (state.phase >= 0 && D.phases.length > 1) bits.push(D.phases[state.phase][1]);
+    if (state.team >= 0) bits.push(D.teams[state.team][1]);
+    const split = $('f-split');
+    if (state.split !== 'all') bits.push(split.options[split.selectedIndex].text);
+    bits.push((state.games === null ? defaultGames() : state.games) + '+ games');
+    bits.push(state.mins + '+ min');
+    if (state.q) bits.push('“' + state.q + '”');
+    $('filter-summary').textContent = '· ' + bits.join(' · ');
   }
   function options(sel, list, value) {
     list.forEach(function (o) {
@@ -349,6 +362,12 @@
     a.href = URL.createObjectURL(new Blob([body], { type: 'text/csv' }));
     a.download = 'euroleague-' + D.label + '-players-' + state.view + (state.view !== 'advanced' ? '-' + state.unit : '') + '.csv';
     document.body.appendChild(a); a.click(); a.remove();
+  });
+  // remember whether the filters were collapsed (per viewer, best effort)
+  const det = $('filters');
+  try { if (localStorage.getItem('el-player-filters') === 'closed') det.open = false; } catch (e) { /* storage unavailable */ }
+  det.addEventListener('toggle', function () {
+    try { localStorage.setItem('el-player-filters', det.open ? 'open' : 'closed'); } catch (e) { /* ignore */ }
   });
   render();
 })();

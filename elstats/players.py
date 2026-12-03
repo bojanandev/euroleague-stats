@@ -69,6 +69,8 @@ def render_players(season: str, seasons: list[str]) -> str:
 <main>
 <section id="table">
   <h2>Player table</h2>
+  <details class="filters" id="filters" open>
+  <summary><span class="filters-title">Filters</span> <span class="muted" id="filter-summary"></span></summary>
   <div class="controls">
     <label>Season <select id="season-pick">{opts}</select></label>
     <label>Phase <select id="f-phase"></select></label>
@@ -83,6 +85,7 @@ def render_players(season: str, seasons: list[str]) -> str:
     <label>Min. minutes per game <input type="number" id="f-mins" min="0" step="1" value="10" inputmode="numeric"></label>
     <label>Find <input type="search" id="f-name" placeholder="Player name"></label>
   </div>
+  </details>
   <div class="controls">
     <div class="seg" role="group" aria-label="Table view">
       <button type="button" data-view="basic" aria-pressed="true">Basic</button>
