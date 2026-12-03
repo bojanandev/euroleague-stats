@@ -364,10 +364,7 @@
     document.body.appendChild(a); a.click(); a.remove();
   });
   // remember whether the filters were collapsed (per viewer, best effort)
-  const det = $('filters');
-  try { if (localStorage.getItem('el-player-filters') === 'open') det.open = true; } catch (e) { /* storage unavailable */ }
-  det.addEventListener('toggle', function () {
-    try { localStorage.setItem('el-player-filters', det.open ? 'open' : 'closed'); } catch (e) { /* ignore */ }
-  });
+  // the Filters section always starts collapsed; drop the open/closed state older versions remembered
+  try { localStorage.removeItem('el-player-filters'); } catch (e) { /* storage unavailable */ }
   render();
 })();
