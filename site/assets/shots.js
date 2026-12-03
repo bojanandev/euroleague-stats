@@ -252,28 +252,49 @@
     const box = $('court');
     box.textContent = '';
     box.appendChild(c.svg);
-    // zone table
+    // zone table, sortable by any column (Zone = court order)
     const tbl = $('zone-table');
     tbl.textContent = '';
+    tbl.className = 'tsort';
+    const rows = ZONES.map(function (z, k) {
+      const s = t.z[k], l = lg.z[k], fg = pct(s.m, s.a), lf = pct(l.m, l.a);
+      return { k: k, z: z, s: s, fg: fg, lf: lf, sort: [k, s.a, fg, lf, s.a ? fg - lf : NaN, pct(s.a, t.a), pct(l.a, lg.a)] };
+    });
+    const col = state.zsort || 0, desc = !!state.zdesc;
+    rows.sort(function (a, b) {
+      const x = a.sort[col], y = b.sort[col];
+      if (isNaN(x) !== isNaN(y)) return isNaN(x) ? 1 : -1;   // empty zones last either way
+      return (desc ? y - x : x - y) || a.k - b.k;
+    });
     const head = tbl.createTHead().insertRow();
     ['Zone', 'FGM–FGA', 'FG%', 'League FG%', '±', 'Share of shots', 'League share'].forEach(function (h, i) {
-      const th = document.createElement('th'); th.textContent = h; if (i) th.className = 'num'; head.appendChild(th);
+      const th = document.createElement('th'); th.textContent = h; th.scope = 'col'; th.tabIndex = 0;
+      if (i) th.className = 'num';
+      if (i === 0) th.title = 'Court order';
+      if (i === 1) th.title = 'Sorts by attempts';
+      if (i === col) th.setAttribute('aria-sort', desc ? 'descending' : 'ascending');
+      const go = function () {
+        if (col === i) state.zdesc = !desc; else { state.zsort = i; state.zdesc = i !== 0; }
+        render();
+      };
+      th.addEventListener('click', go);
+      th.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      head.appendChild(th);
     });
     const body = tbl.createTBody();
-    ZONES.forEach(function (z, k) {
-      const s = t.z[k], l = lg.z[k];
-      const fg = pct(s.m, s.a), lf = pct(l.m, l.a);
+    rows.forEach(function (r) {
+      const s = r.s, l = lg.z[r.k], k = r.k;
       const tr = body.insertRow();
       tr.className = 'pick' + (isSel('zone', k) ? ' sel' : '');
       tr.tabIndex = 0;
       tr.title = 'List the players who shot from here';
       tr.addEventListener('click', function () { select({ kind: 'zone', key: k }); });
       tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') select({ kind: 'zone', key: k }); });
-      [z[1], s.m + '–' + s.a, f1(fg), f1(lf), s.a ? sgn(fg - lf) : '–', f1(pct(s.a, t.a)) + '%', f1(pct(l.a, lg.a)) + '%']
+      [r.z[1], s.m + '–' + s.a, f1(r.fg), f1(r.lf), s.a ? sgn(r.fg - r.lf) : '–', f1(pct(s.a, t.a)) + '%', f1(pct(l.a, lg.a)) + '%']
         .forEach(function (v, i) {
           const td = tr.insertCell(); td.textContent = v;
           if (i) td.className = 'num';
-          if (i === 4 && s.a >= 10) td.className = 'num ' + (fg - lf >= 2 ? 'up' : fg - lf <= -2 ? 'down' : '');
+          if (i === 4 && s.a >= 10) td.className = 'num ' + (r.fg - r.lf >= 2 ? 'up' : r.fg - r.lf <= -2 ? 'down' : '');
         });
     });
     renderPanel();
