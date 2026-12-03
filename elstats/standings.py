@@ -92,7 +92,8 @@ def render_standings(season: str, seasons: list[str], up: str = "../") -> str:
 <footer>
   <p>The official table includes the EuroLeague's tie-breakers. Home, away and last-N tables are computed
   from game results and ranked by wins, then point difference, so ties can differ from official rules.
-  <em>Schedule ahead</em> is the average current win% of a team's remaining regular-season opponents.
+  <em>SoS</em> (strength of schedule) is the average win% of a team's remaining regular-season opponents, as of
+  the selected round; <em>SoS5</em> and <em>SoS10</em> cover only its next 5 and 10 games.
   Built from the official EuroLeague data by <code>python -m elstats refresh</code>.</p>
 </footer>
 <script type="application/json" id="standings-data">{blob}</script>
