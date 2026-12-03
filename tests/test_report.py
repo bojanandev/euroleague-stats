@@ -76,7 +76,7 @@ def test_site_build(tmp_path: Path):
     assert (tmp_path / "assets" / "site.css").exists() and (tmp_path / "assets" / "site.js").exists()
     facts = json.loads((tmp_path / "E2026" / "rounds.json").read_text())
     assert set(facts) == {"13", "14"}
-    index = (tmp_path / "index.html").read_text()
+    index = (tmp_path / "rounds.html").read_text()
     assert 'href="E2026/round-14.html"' in index and index.index("Round 14") < index.index("Round 13")
     # round 13 links forward to 14
     assert 'href="round-14.html"' in (tmp_path / "E2026" / "round-13.html").read_text()
@@ -98,7 +98,7 @@ def test_team_rows_balance():
 
 @needs_data
 def test_team_page(tmp_path: Path):
-    S.build_teams(["E2026"], site_dir=tmp_path)
+    S.build_season_pages(["E2026"], site_dir=tmp_path)
     html = (tmp_path / "E2026" / "teams.html").read_text()
     assert "EuroLeague 2026-27 team stats" in html and 'id="team-data"' in html
     assert (tmp_path / "assets" / "teams.js").exists()
@@ -107,3 +107,30 @@ def test_team_page(tmp_path: Path):
     assert data["phases"] == [["RS", "Regular season"]] and len(data["teams"]) == 20
     S.build_index(tmp_path)
     assert 'href="E2026/teams.html"' in (tmp_path / "index.html").read_text()
+
+
+@needs_data
+def test_standings_page(tmp_path: Path):
+    from elstats import standings as ST
+    d = ST.standings_data("E2026")
+    last = max(r[0] for r in d["table"])
+    final = [r for r in d["table"] if r[0] == last]
+    assert sorted(r[2] for r in final) == list(range(1, 21))
+    # wins in the official table match the game results through that round
+    wins = {}
+    for g in d["games"]:
+        if g[0] <= last:
+            w = g[1] if g[3] > g[4] else g[2]
+            wins[w] = wins.get(w, 0) + 1
+    assert all(wins.get(r[1], 0) == r[3] for r in final)
+    S.build_season_pages(["E2026"], site_dir=tmp_path)
+    html = (tmp_path / "E2026" / "standings.html").read_text()
+    assert "EuroLeague 2026-27 standings" in html and 'id="standings-data"' in html
+    assert (tmp_path / "assets" / "standings.js").exists()
+    S.build_index(tmp_path)
+    home = (tmp_path / "index.html").read_text()
+    # home page = latest season's standings, tabs in order Standings, Team stats, Round reports
+    assert "EuroLeague 2026-27 standings" in home and 'src="assets/standings.js"' in home
+    tabs = home.split('class="tabs"')[1].split("</nav>")[0]
+    assert tabs.index("Standings") < tabs.index("Team stats") < tabs.index("Round reports")
+    assert 'href="rounds.html"' in tabs and 'aria-current="page">Standings' in tabs
