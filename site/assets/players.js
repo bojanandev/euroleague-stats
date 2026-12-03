@@ -1,0 +1,354 @@
+// Player stats page: aggregates the embedded per-game rows and draws the table and charts.
+// Data comes from <script id="player-data">, written by elstats/players.py.
+(function () {
+  'use strict';
+  const D = JSON.parse(document.getElementById('player-data').textContent);
+  const C = {};
+  D.cols.forEach(function (c, i) { C[c] = i; });
+  const SUM = D.cols.slice(C.min);
+  const NS = 'http://www.w3.org/2000/svg';
+  const $ = function (id) { return document.getElementById(id); };
+  const tshort = function (i) { return D.teams[i][1]; };
+  const PAGE = 50;
+  const state = { phase: D.phases.findIndex(function (p) { return p[0] === 'RS'; }), team: -1, split: 'all',
+    games: null, mins: 10, q: '', view: 'basic', unit: 'game', sort: null, desc: true, shown: PAGE, stat: 'pts', n: 20 };
+
+  // ---------------------------------------------------------------- aggregation
+  function filtered() {
+    let rows = D.rows.filter(function (r) {
+      return (state.phase < 0 || r[C.phase] === state.phase) && (state.team < 0 || r[C.t] === state.team);
+    });
+    const s = state.split;
+    if (s === 'home') rows = rows.filter(function (r) { return r[C.home] === 1; });
+    if (s === 'away') rows = rows.filter(function (r) { return r[C.home] === 0; });
+    if (s === 'won') rows = rows.filter(function (r) { return r[C.won] === 1; });
+    if (s === 'lost') rows = rows.filter(function (r) { return r[C.won] === 0; });
+    if (s === 'last5' || s === 'last10') {
+      const n = s === 'last5' ? 5 : 10, by = {};
+      rows.forEach(function (r) { (by[r[C.p]] = by[r[C.p]] || []).push(r); });  // rows are in date order
+      rows = [];
+      Object.keys(by).forEach(function (p) { rows = rows.concat(by[p].slice(-n)); });
+    }
+    return rows;
+  }
+  function aggregate(rows) {
+    const by = {};
+    rows.forEach(function (r) {
+      let S = by[r[C.p]];
+      if (!S) {
+        S = by[r[C.p]] = { p: r[C.p], g: 0, gs: 0, teams: [] };
+        SUM.forEach(function (k) { S[k] = 0; });
+      }
+      S.g += 1; S.gs += r[C.start];
+      if (S.teams.indexOf(r[C.t]) < 0) S.teams.push(r[C.t]);
+      SUM.forEach(function (k) { S[k] += r[C[k]]; });
+    });
+    return Object.keys(by).map(function (k) { return by[k]; });
+  }
+  function qualifies(S) {
+    const minGames = state.games === null ? defaultGames() : state.games;
+    return S.g >= minGames && S.min / S.g >= state.mins;
+  }
+  let maxGames = 0;
+  function defaultGames() { return Math.ceil(maxGames * 0.4); }  // regular contributors by default
+  const div = function (a, b) { return b ? a / b : NaN; };
+  function x(S, k) {
+    switch (k) {
+      case 'reb': return S.oreb + S.dreb;
+      case 'fgm': return S.fg2m + S.fg3m;
+      case 'fga': return S.fg2a + S.fg3a;
+      default: return S[k];
+    }
+  }
+  const M = {
+    fg2p: function (S) { return 100 * div(S.fg2m, S.fg2a); },
+    fg3p: function (S) { return 100 * div(S.fg3m, S.fg3a); },
+    ftp: function (S) { return 100 * div(S.ftm, S.fta); },
+    fgp: function (S) { return 100 * div(x(S, 'fgm'), x(S, 'fga')); },
+    efg: function (S) { return 100 * div(x(S, 'fgm') + 0.5 * S.fg3m, x(S, 'fga')); },
+    ts: function (S) { return 100 * div(S.pts, 2 * (x(S, 'fga') + 0.44 * S.fta)); },
+    usg: function (S) { return 100 * div(S.upos, S.tupos); },
+    fg3ar: function (S) { return 100 * div(S.fg3a, x(S, 'fga')); },
+    ftr: function (S) { return 100 * div(S.fta, x(S, 'fga')); },
+    asttov: function (S) { return div(S.ast, S.tov); },
+    pts40: function (S) { return 40 * div(S.pts, S.min); },
+    pir40: function (S) { return 40 * div(S.pir, S.min); },
+    reb40: function (S) { return 40 * div(x(S, 'oreb') + S.dreb, S.min); },
+    ast40: function (S) { return 40 * div(S.ast, S.min); },
+  };
+
+  // ---------------------------------------------------------------- formatting
+  function f1(v, d) { return isNaN(v) ? '–' : v.toFixed(d === undefined ? 1 : d).replace('-', '−'); }
+  function clock(m) { if (isNaN(m)) return '–'; const s = Math.round(m * 60); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
+  // ---------------------------------------------------------------- table
+  // [key, label, kind, title]; kind: count follows the unit, rate/pct are fixed
+  const COMMON = [['g', 'GP', 'int', 'Games played'], ['gs', 'GS', 'int', 'Games started'], ['min', 'MIN', 'min', 'Minutes']];
+  const VIEWS = {
+    basic: COMMON.concat([['pts', 'PTS', 'count'], ['reb', 'REB', 'count'], ['oreb', 'OREB', 'count'],
+      ['dreb', 'DREB', 'count'], ['ast', 'AST', 'count'], ['stl', 'STL', 'count'], ['blk', 'BLK', 'count'],
+      ['tov', 'TOV', 'count'], ['pf', 'PF', 'count', 'Fouls committed'], ['fd', 'FD', 'count', 'Fouls drawn'],
+      ['pir', 'PIR', 'count', 'Performance index rating'], ['pm', '+/−', 'signed', 'Plus-minus']]),
+    shooting: COMMON.concat([['fgm', 'FGM', 'count'], ['fga', 'FGA', 'count'], ['fgp', 'FG%', 'pct'],
+      ['fg2m', '2PM', 'count'], ['fg2a', '2PA', 'count'], ['fg2p', '2P%', 'pct'],
+      ['fg3m', '3PM', 'count'], ['fg3a', '3PA', 'count'], ['fg3p', '3P%', 'pct'],
+      ['ftm', 'FTM', 'count'], ['fta', 'FTA', 'count'], ['ftp', 'FT%', 'pct'],
+      ['efg', 'eFG%', 'pct'], ['ts', 'TS%', 'pct']]),
+    advanced: COMMON.concat([['usg', 'USG%', 'pct', 'Share of team possessions used while on court'],
+      ['ts', 'TS%', 'pct'], ['efg', 'eFG%', 'pct'], ['fg3ar', '3PA RATE', 'pct', 'Share of shots from three, %'],
+      ['ftr', 'FT RATE', 'pct', 'FTA per 100 FGA'], ['asttov', 'AST/TOV', 'ratio'],
+      ['pts40', 'PTS/40', 'rate', 'Points per 40 minutes'], ['reb40', 'REB/40', 'rate'], ['ast40', 'AST/40', 'rate'],
+      ['pir40', 'PIR/40', 'rate', 'PIR per 40 minutes']]),
+  };
+  function value(S, col) {  // number used for sorting and display
+    const k = col[0], kind = col[2];
+    if (kind === 'int') return S[k];
+    if (M[k]) return M[k](S);
+    if (k === 'min') return state.unit === 'total' ? S.min : div(S.min, S.g);
+    const v = x(S, k);
+    if (state.unit === 'total') return v;
+    if (state.unit === 'per40') return 40 * div(v, S.min);
+    return div(v, S.g);
+  }
+  function text(S, col) {
+    const v = value(S, col), kind = col[2];
+    if (kind === 'int') return String(v);
+    if (col[0] === 'min') return state.unit === 'total' ? f1(v, 0) : clock(v);
+    if (kind === 'ratio') return f1(v, 2);
+    const d = state.unit === 'total' && (kind === 'count' || kind === 'signed') ? 0 : 1;
+    const t = f1(v, d);
+    return kind === 'signed' && v > 0 ? '+' + t : t;
+  }
+  function matches(S) {
+    if (!state.q) return true;
+    const n = D.players[S.p].toLowerCase();
+    return state.q.split(/\s+/).every(function (w) { return n.indexOf(w) >= 0; });
+  }
+  let lastCsv = null;
+  function renderTable(list) {
+    const cols = VIEWS[state.view];
+    if (!state.sort || !cols.some(function (c) { return c[0] === state.sort; })) {
+      state.sort = { basic: 'pts', shooting: 'fgm', advanced: 'usg' }[state.view];
+      state.desc = true;
+    }
+    const sc = cols.find(function (c) { return c[0] === state.sort; });
+    const val = function (S) { const v = value(S, sc); return isNaN(v) ? -Infinity : v; };
+    list = list.slice().sort(function (a, b) { return (state.desc ? val(b) - val(a) : val(a) - val(b)) || a.p - b.p; });
+    const t = $('player-table');
+    t.textContent = '';
+    const head = t.createTHead().insertRow();
+    ['#', 'Player', 'Team'].forEach(function (h, i) {
+      const th = document.createElement('th'); th.textContent = h; if (!i) th.className = 'num'; head.appendChild(th);
+    });
+    cols.forEach(function (c) {
+      const th = document.createElement('th');
+      th.textContent = c[1]; th.className = 'num'; th.scope = 'col'; th.tabIndex = 0;
+      if (c[3]) th.title = c[3];
+      if (c[0] === state.sort) th.setAttribute('aria-sort', state.desc ? 'descending' : 'ascending');
+      const go = function () {
+        if (state.sort === c[0]) state.desc = !state.desc;
+        else { state.sort = c[0]; state.desc = !/^(tov|pf)$/.test(c[0]); }
+        render();
+      };
+      th.addEventListener('click', go);
+      th.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      head.appendChild(th);
+    });
+    const body = t.createTBody();
+    const csv = [['Player', 'Team'].concat(cols.map(function (c) { return c[1]; }))];
+    list.forEach(function (S, i) {
+      const team = S.teams.map(tshort).join(' / ');
+      const line = [D.players[S.p], team].concat(cols.map(function (c) { return text(S, c); }));
+      csv.push(line);
+      if (i >= state.shown) return;
+      const tr = body.insertRow();
+      const n = tr.insertCell(); n.textContent = i + 1; n.className = 'num muted';
+      tr.insertCell().textContent = D.players[S.p];
+      tr.insertCell().textContent = team;
+      cols.forEach(function (c) { const td = tr.insertCell(); td.className = 'num'; td.textContent = text(S, c); });
+    });
+    lastCsv = csv;
+    $('more').hidden = list.length <= state.shown;
+    $('more').textContent = 'Show more (' + (list.length - state.shown) + ' more)';
+    const unitTxt = { game: 'per game', total: 'totals', per40: 'per 40 minutes' }[state.unit];
+    const minGames = state.games === null ? defaultGames() : state.games;
+    $('table-note').textContent = list.length + (list.length === 1 ? ' player' : ' players') + ' with at least ' + minGames + ' games and ' + state.mins +
+      ' minutes per game' + (state.view === 'advanced' ? '' : ', ' + unitTxt) + '. Click a column to sort.';
+  }
+
+  // ---------------------------------------------------------------- charts
+  const LEAD = [['pts', 'Points', 'count'], ['reb', 'Rebounds', 'count'], ['ast', 'Assists', 'count'],
+    ['stl', 'Steals', 'count'], ['blk', 'Blocks', 'count'], ['pir', 'PIR', 'count'], ['fg3m', '3-pointers made', 'count'],
+    ['oreb', 'Offensive rebounds', 'count'], ['fd', 'Fouls drawn', 'count'], ['pm', 'Plus-minus', 'signed'],
+    ['ts', 'TS%', 'pct'], ['efg', 'eFG%', 'pct'], ['fg3p', '3P%', 'pct'], ['ftp', 'FT%', 'pct'],
+    ['usg', 'USG%', 'pct'], ['asttov', 'Assist to turnover ratio', 'ratio'], ['pts40', 'Points per 40 minutes', 'rate'],
+    ['pir40', 'PIR per 40 minutes', 'rate']];
+  // shooting leaders need volume: [attempt stat, per game, label]
+  const VOLUME = { ts: ['fga', 3, 'FGA'], efg: ['fga', 3, 'FGA'], fg3p: ['fg3a', 2, '3PA'], ftp: ['fta', 1.5, 'FTA'],
+    usg: ['fga', 1, 'FGA'] };
+  function el(tag, attrs, txt) {
+    const e = document.createElementNS(NS, tag);
+    Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    if (txt !== undefined) e.textContent = txt;
+    return e;
+  }
+  function ticks(lo, hi, n) {
+    const raw = (hi - lo) / n, mag = Math.pow(10, Math.floor(Math.log10(raw || 1)));
+    const step = [1, 2, 2.5, 5, 10].map(function (m) { return m * mag; }).find(function (s) { return s >= raw; }) || raw;
+    const out = [];
+    for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-3; v += step) out.push(+v.toFixed(6));
+    return out;
+  }
+  function frame(parent, svg) {
+    parent.textContent = '';
+    const w = document.createElement('div'); w.className = 'chart-wrap'; w.appendChild(svg); parent.appendChild(w);
+  }
+  function unitLabel(kind) {
+    if (kind !== 'count' && kind !== 'signed') return '';
+    return { game: ' per game', total: ' (totals)', per40: ' per 40 minutes' }[state.unit];
+  }
+  function renderLeaders(list) {
+    const L = LEAD.find(function (l) { return l[0] === state.stat; });
+    const col = [L[0], L[1], L[2]];
+    const need = VOLUME[L[0]];
+    if (need) list = list.filter(function (S) { return x(S, need[0]) >= need[1] * S.g; });
+    const pts = list.map(function (S) { return { S: S, v: value(S, col) }; }).filter(function (q) { return !isNaN(q.v); })
+      .sort(function (a, b) { return b.v - a.v; });
+    const avg = pts.length ? pts.reduce(function (a, q) { return a + q.v; }, 0) / pts.length : 0;
+    const top = pts.slice(0, state.n);
+    $('c-title').textContent = L[1] + unitLabel(L[2]) + ': top ' + top.length;
+    $('c-caption').textContent = (need ? 'Players with at least ' + need[1] + ' ' + need[2] + ' per game. ' : '') + 'Bars start at zero. The dashed line is the average of all ' + pts.length +
+      ' players who pass the filters. Hover or tap a bar for details.';
+    if (!top.length) { $('leaders').textContent = 'No players pass the filters.'; return; }
+    const d = L[2] === 'ratio' ? 2 : (L[2] === 'count' || L[2] === 'signed') && state.unit === 'total' ? 0 : 1;
+    const rowH = 24, ml = 210, mr = 56, mt = 8, mb = 30, w = 720, h = mt + mb + rowH * top.length;
+    const lo = Math.min(0, top[top.length - 1].v, avg), hi = Math.max(top[0].v, avg, 0) || 1;
+    const sx = function (v) { return ml + (v - lo) / (hi - lo) * (w - ml - mr); };
+    const s = el('svg', { class: 'chart', viewBox: '0 0 ' + w + ' ' + h, role: 'img', 'aria-label': L[1] + ' leaders' });
+    ticks(lo, hi, 6).forEach(function (t) {
+      s.appendChild(el('line', { class: 'grid', x1: sx(t), x2: sx(t), y1: mt, y2: h - mb }));
+      s.appendChild(el('text', { class: 'tick', x: sx(t), y: h - mb + 16, 'text-anchor': 'middle' }, String(t)));
+    });
+    top.forEach(function (q, i) {
+      const y = mt + rowH * (i + 0.5);
+      const g = el('g', { class: 'mark row', tabindex: '0', 'data-tip': D.players[q.S.p] + ' (' + q.S.teams.map(tshort).join(' / ') +
+        '): ' + f1(q.v, d) + ' · ' + q.S.g + ' games, ' + clock(q.S.min / q.S.g) + ' per game' });
+      g.appendChild(el('rect', { class: 'hit', x: 0, y: y - rowH / 2, width: w, height: rowH }));
+      g.appendChild(el('text', { class: 'name', x: ml - 10, y: y, 'text-anchor': 'end', dy: '0.32em' },
+        (i + 1) + '. ' + D.players[q.S.p]));
+      g.appendChild(el('rect', { class: 'hbar', x: Math.min(sx(0), sx(q.v)), y: y - 7, width: Math.max(1, Math.abs(sx(q.v) - sx(0))), height: 14, rx: 3 }));
+      g.appendChild(el('text', { class: 'value', x: w - mr + 8, y: y, dy: '0.32em' }, f1(q.v, d)));
+      s.appendChild(g);
+    });
+    s.appendChild(el('line', { class: 'ref', x1: sx(avg), x2: sx(avg), y1: mt - 4, y2: h - mb }));
+    frame($('leaders'), s);
+  }
+  function renderScatter(list) {
+    const pts = list.map(function (S) { return { S: S, x: M.usg(S), y: M.ts(S) }; })
+      .filter(function (q) { return !isNaN(q.x) && !isNaN(q.y); });
+    if (!pts.length) { $('scatter').textContent = 'No players pass the filters.'; return; }
+    const w = 720, h = 460, ml = 52, mr = 16, mt = 16, mb = 46;
+    const xs = pts.map(function (q) { return q.x; }), ys = pts.map(function (q) { return q.y; });
+    let x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    const px = (x1 - x0) * 0.05 || 1, py = (y1 - y0) * 0.05 || 1; x0 -= px; x1 += px; y0 -= py; y1 += py;
+    const sx = function (v) { return ml + (v - x0) / (x1 - x0) * (w - ml - mr); };
+    const sy = function (v) { return h - mb - (v - y0) / (y1 - y0) * (h - mt - mb); };
+    const s = el('svg', { class: 'chart', viewBox: '0 0 ' + w + ' ' + h, role: 'img', 'aria-label': 'Usage vs true shooting' });
+    ticks(y0, y1, 6).forEach(function (t) {
+      s.appendChild(el('line', { class: 'grid', x1: ml, x2: w - mr, y1: sy(t), y2: sy(t) }));
+      s.appendChild(el('text', { class: 'tick', x: ml - 6, y: sy(t), 'text-anchor': 'end', dy: '0.32em' }, String(t)));
+    });
+    ticks(x0, x1, 8).forEach(function (t) {
+      s.appendChild(el('line', { class: 'grid', x1: sx(t), x2: sx(t), y1: mt, y2: h - mb }));
+      s.appendChild(el('text', { class: 'tick', x: sx(t), y: h - mb + 16, 'text-anchor': 'middle' }, String(t)));
+    });
+    const mean = function (a) { return a.reduce(function (p, v) { return p + v; }, 0) / a.length; };
+    s.appendChild(el('line', { class: 'ref', x1: sx(mean(xs)), x2: sx(mean(xs)), y1: mt, y2: h - mb }));
+    s.appendChild(el('line', { class: 'ref', x1: ml, x2: w - mr, y1: sy(mean(ys)), y2: sy(mean(ys)) }));
+    s.appendChild(el('text', { class: 'axis-label', x: (ml + w - mr) / 2, y: h - 6, 'text-anchor': 'middle' }, 'USG% (share of team possessions used)'));
+    s.appendChild(el('text', { class: 'axis-label', transform: 'translate(13,' + (mt + h - mb) / 2 + ') rotate(-90)', 'text-anchor': 'middle' }, 'TS%'));
+    const hit = function (q) { return state.q && matches(q.S); };
+    // label the searched players, or else the most-used and most-efficient ones
+    let labelled = pts.filter(hit);
+    if (!labelled.length) {
+      const by = function (k) { return pts.slice().sort(function (a, b) { return b[k] - a[k]; }).slice(0, 4); };
+      labelled = by('x').concat(by('y').filter(function (q) { return by('x').indexOf(q) < 0; }));
+    }
+    pts.sort(function (a, b) { return hit(a) - hit(b); }).forEach(function (q) {
+      const g = el('g', { class: 'mark', tabindex: '0', 'data-tip': D.players[q.S.p] + ' (' + q.S.teams.map(tshort).join(' / ') +
+        '): USG ' + f1(q.x) + '%, TS ' + f1(q.y) + '%, ' + f1(q.S.pts / q.S.g) + ' pts per game' });
+      g.appendChild(el('circle', { class: 'hit', cx: sx(q.x), cy: sy(q.y), r: 9 }));
+      g.appendChild(el('circle', { class: 'dot' + (hit(q) ? ' hi' : ''), cx: sx(q.x), cy: sy(q.y), r: hit(q) ? 6 : 4 }));
+      s.appendChild(g);
+    });
+    const placed = [];
+    labelled.slice(0, 12).sort(function (a, b) { return sy(a.y) - sy(b.y); }).forEach(function (q) {
+      const label = D.players[q.S.p], lw = 6.2 * label.length;
+      let lx = sx(q.x) + 8, ly = sy(q.y) - 7;
+      if (lx + lw > w - mr) lx = sx(q.x) - 8 - lw;
+      for (let k = 0; k < 6; k++) {
+        const over = placed.filter(function (p) { return Math.abs(p[1] - ly) < 13 && lx < p[0] + p[2] && p[0] < lx + lw; });
+        if (!over.length) break;
+        ly = Math.max.apply(null, over.map(function (p) { return p[1]; })) + 13;
+      }
+      placed.push([lx, ly, lw]);
+      s.appendChild(el('text', { class: 'label halo', x: lx, y: ly }, label));
+    });
+    frame($('scatter'), s);
+  }
+
+  // ---------------------------------------------------------------- controls
+  function render() {
+    const all = aggregate(filtered());
+    maxGames = all.reduce(function (m, S) { return Math.max(m, S.g); }, 0);
+    $('f-games').placeholder = String(defaultGames());
+    const qual = all.filter(qualifies);
+    renderTable(qual.filter(matches));
+    renderLeaders(qual);
+    renderScatter(qual);
+  }
+  function options(sel, list, value) {
+    list.forEach(function (o) {
+      const op = document.createElement('option'); op.value = o[0]; op.textContent = o[1];
+      if (String(o[0]) === String(value)) op.selected = true;
+      sel.appendChild(op);
+    });
+  }
+  options($('f-phase'), (D.phases.length > 1 ? [[-1, 'All phases']] : []).concat(D.phases.map(function (p, i) { return [i, p[1]]; })), state.phase);
+  if (state.phase < 0 && D.phases.length === 1) state.phase = 0;
+  options($('f-team'), D.teams.map(function (t, i) { return [i, t[1]]; }).sort(function (a, b) { return a[1].localeCompare(b[1]); }));
+  options($('c-stat'), LEAD, state.stat);
+  const reset = function () { state.shown = PAGE; render(); };
+  $('f-phase').addEventListener('change', function (e) { state.phase = +e.target.value; reset(); });
+  $('f-team').addEventListener('change', function (e) { state.team = e.target.value === '' ? -1 : +e.target.value; reset(); });
+  $('f-split').addEventListener('change', function (e) { state.split = e.target.value; reset(); });
+  $('f-games').addEventListener('input', function (e) { state.games = e.target.value === '' ? null : Math.max(0, +e.target.value); reset(); });
+  $('f-mins').addEventListener('input', function (e) { state.mins = Math.max(0, +e.target.value || 0); reset(); });
+  $('f-name').addEventListener('input', function (e) { state.q = e.target.value.trim().toLowerCase(); reset(); });
+  $('season-pick').addEventListener('change', function (e) { window.location.href = e.target.value; });
+  $('c-stat').addEventListener('change', function (e) { state.stat = e.target.value; render(); });
+  $('c-n').addEventListener('change', function (e) { state.n = +e.target.value; render(); });
+  $('more').addEventListener('click', function () { state.shown += PAGE; render(); });
+  function seg(attr) {
+    document.querySelectorAll('[data-' + attr + ']').forEach(function (b) {
+      b.addEventListener('click', function () {
+        state[attr] = b.getAttribute('data-' + attr);
+        document.querySelectorAll('[data-' + attr + ']').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+        $('unit-seg').hidden = state.view === 'advanced';
+        render();
+      });
+    });
+  }
+  seg('view'); seg('unit');
+  $('csv').addEventListener('click', function () {
+    if (!lastCsv) return;
+    const body = lastCsv.map(function (r) {
+      return r.map(function (v) { v = String(v).replace('−', '-').replace('–', '-'); return /[",]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',');
+    }).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([body], { type: 'text/csv' }));
+    a.download = 'euroleague-' + D.label + '-players-' + state.view + (state.view !== 'advanced' ? '-' + state.unit : '') + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+  render();
+})();

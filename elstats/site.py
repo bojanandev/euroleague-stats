@@ -6,8 +6,9 @@
     site/<season>/rounds.json          headline facts per round, used to build the index
     site/<season>/teams.html           team stats: table and charts with filters (see teams.py)
     site/<season>/standings.html       standings by round, splits and race chart (see standings.py)
+    site/<season>/players.html         player stats: table, leaders and usage chart (see players.py)
     site/assets/site.css, site.js      shared styling, tooltips and table sorting
-    site/assets/teams.js, standings.js the season pages' tables and charts
+    site/assets/{standings,players,teams}.js   the season pages' tables and charts
 
 Plain files with relative links: open ``site/index.html`` locally, or publish the folder
 (the repo's GitHub Pages workflow does that on every push to main).
@@ -21,6 +22,7 @@ from html import escape
 from pathlib import Path
 
 from . import report as R
+from . import players as PL
 from . import standings as ST
 from . import teams as T
 
@@ -63,11 +65,12 @@ def build_rounds(season: str, rounds: list[int] | None = None, site_dir: Path | 
     return written
 
 
-SEASON_PAGES = {"standings.html": ST.render_standings, "teams.html": T.render_teams}
+SEASON_PAGES = {"standings.html": ST.render_standings, "players.html": PL.render_players,
+                "teams.html": T.render_teams}
 
 
 def build_season_pages(seasons: list[str] | None = None, site_dir: Path | None = None) -> list[Path]:
-    """Write the standings and team stats pages for each season (default: every season on disk)."""
+    """Write the standings, player stats and team stats pages for each season (default: every season on disk)."""
     site_dir = site_dir or SITE_DIR
     on_disk = R.available_seasons()
     written = []
@@ -130,7 +133,7 @@ def write_assets(site_dir: Path) -> None:
     a.mkdir(parents=True, exist_ok=True)
     (a / "site.css").write_text(CSS)
     (a / "site.js").write_text(JS)
-    for js in ("teams.js", "standings.js"):
+    for js in ("teams.js", "standings.js", "players.js"):
         (a / js).write_text((Path(__file__).parent / "assets" / js).read_text())
     (site_dir / ".nojekyll").write_text("")
 
@@ -269,6 +272,11 @@ select { max-width: 100%; }
 .link-btn:hover, .seg button:hover { border-color: var(--accent); }
 .controls[hidden], [hidden] { display: none !important; }
 .check { cursor: pointer; }
+input[type="number"], input[type="search"] { font: inherit; font-size: 0.88rem; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; }
+input[type="number"] { width: 5.5em; } input[type="search"] { width: 12em; }
+svg.chart .hbar { fill: var(--accent); }
+svg.chart .row:hover .hbar, svg.chart .row:focus .hbar { fill: var(--ink); }
 .controls.inline { display: inline-flex; margin: 0; }
 table.tsort th { cursor: pointer; user-select: none; }
 table.tsort th:hover { color: var(--ink); }
