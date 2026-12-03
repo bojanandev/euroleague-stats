@@ -7,7 +7,7 @@
     python -m elstats build --seasons E2024     # rebuild tables from cached raw JSON
     python -m elstats report --round 14         # round web page from the local tables (no network)
     python -m elstats report --all              # every complete round of the season
-    python -m elstats teams                     # team stats pages for every season on disk
+    python -m elstats pages                     # standings + team stats pages for every season on disk
 """
 from __future__ import annotations
 
@@ -45,7 +45,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--season", help="season code or year; default: newest season on disk")
     p.add_argument("--round", type=int, nargs="*", help="regular-season round(s); default: latest complete one")
     p.add_argument("--all", action="store_true", help="every complete round of the season")
-    p = sub.add_parser("teams", help="write team stats pages into site/ (default: every season on disk)")
+    p = sub.add_parser("pages", aliases=["teams"],
+                       help="write standings and team stats pages into site/ (default: every season on disk)")
     p.add_argument("--season", nargs="*", help="season codes or years")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
@@ -62,9 +63,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Wrote {path}")
         print(f"Index: {S.SITE_DIR / 'index.html'}")
         return 0
-    if args.cmd == "teams":
+    if args.cmd in ("pages", "teams"):
         seasons = [_season_code(x) for x in args.season] if args.season else None
-        for path in S.build_teams(seasons):
+        for path in S.build_season_pages(seasons):
             print(f"Wrote {path}")
         S.build_index()
         return 0

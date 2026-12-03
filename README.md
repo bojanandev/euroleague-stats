@@ -46,7 +46,7 @@ python -m elstats refresh                    # after a gameday: new games in, al
 python -m elstats sync                       # current season + 3 past ones (first run takes about an hour)
 python -m elstats sync --seasons 2025 2026   # specific seasons
 python -m elstats build                      # rebuild tables from the local raw cache, no network
-python -m elstats teams                      # team stats pages for every season, no network
+python -m elstats pages                      # standings + team stats pages for every season, no network
 ```
 
 `sync` is incremental. Raw API responses are cached in `data/raw/` (git-ignored); a finished
@@ -126,10 +126,24 @@ site/            round report website (committed, published by GitHub Pages)
 python -m pytest
 ```
 
-## Team stats pages
+## Season pages: standings and team stats
 
-Each season also has a team stats page, `site/<season>/teams.html`, linked from the index.
-`refresh` rebuilds the current season's page; `python -m elstats teams` rebuilds every season.
+Each season also has a standings page (`site/<season>/standings.html`) and a team stats page
+(`site/<season>/teams.html`), linked from the index. `refresh` rebuilds the current season's
+pages; `python -m elstats pages` rebuilds every season.
+
+Standings:
+
+- **Table**: the official table after any round (tie-breakers included), with places moved since
+  the previous round, W–L, win%, games behind, points for and against, home and away records,
+  last 10, last 5 form, current streak, and the strength of the schedule still to play (average
+  win% of remaining opponents). Playoff (1–6) and play-in (7–10) places are marked.
+- **Splits**: home-only, away-only, last 5 rounds and last 10 rounds tables, computed from the
+  results and ranked by wins, then point difference.
+- **Race chart**: every team's position after each round, with the top 4 or any team you pick
+  highlighted.
+
+Team stats:
 
 - **Table**: Basic view (points, shooting, rebounds, assists, turnovers, steals, blocks, fouls) per
   game, as season totals or per 100 possessions, for the team's own stats or what its opponents

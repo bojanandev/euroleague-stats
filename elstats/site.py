@@ -4,8 +4,9 @@
     site/<season>/round-<nn>.html      one page per round (see report.py)
     site/<season>/rounds.json          headline facts per round, used to build the index
     site/<season>/teams.html           team stats: table and charts with filters (see teams.py)
+    site/<season>/standings.html       standings by round, splits and race chart (see standings.py)
     site/assets/site.css, site.js      shared styling, tooltips and table sorting
-    site/assets/teams.js               the team stats page's tables and charts
+    site/assets/teams.js, standings.js the season pages' tables and charts
 
 Plain files with relative links: open ``site/index.html`` locally, or publish the folder
 (the repo's GitHub Pages workflow does that on every push to main).
@@ -19,6 +20,7 @@ from html import escape
 from pathlib import Path
 
 from . import report as R
+from . import standings as ST
 from . import teams as T
 
 log = logging.getLogger("elstats")
@@ -55,24 +57,31 @@ def build_rounds(season: str, rounds: list[int] | None = None, site_dir: Path | 
                                                        "next": round_file(rnd + 1)})
             (out / round_file(rnd)).write_text(html)
     facts_path.write_text(json.dumps({str(k): facts[k] for k in sorted(facts)}, indent=1))
-    build_teams([season], site_dir)
+    build_season_pages([season], site_dir)
     build_index(site_dir)
     return written
 
 
-def build_teams(seasons: list[str] | None = None, site_dir: Path | None = None) -> list[Path]:
-    """Write the team stats page for each season (default: every season on disk)."""
+SEASON_PAGES = {"standings.html": ST.render_standings, "teams.html": T.render_teams}
+
+
+def build_season_pages(seasons: list[str] | None = None, site_dir: Path | None = None) -> list[Path]:
+    """Write the standings and team stats pages for each season (default: every season on disk)."""
     site_dir = site_dir or SITE_DIR
     on_disk = R.available_seasons()
     written = []
     for season in seasons or on_disk:
-        out = site_dir / season / "teams.html"
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(T.render_teams(season, on_disk))
-        written.append(out)
-        log.info("wrote %s", out)
+        (site_dir / season).mkdir(parents=True, exist_ok=True)
+        for name, render in SEASON_PAGES.items():
+            out = site_dir / season / name
+            out.write_text(render(season, on_disk))
+            written.append(out)
+            log.info("wrote %s", out)
     write_assets(site_dir)
     return written
+
+
+build_teams = build_season_pages  # earlier name
 
 
 def build_index(site_dir: Path | None = None) -> Path:
@@ -93,14 +102,15 @@ def build_index(site_dir: Path | None = None) -> Path:
             cards.append(f'<a class="card" href="{s}/{round_file(int(k))}"><div class="card-title">Round {k}</div>'
                          f'<div class="card-meta">{escape(f["when"])}</div>'
                          + "".join(f"<div class='card-line'>{x}</div>" for x in lines if x) + "</a>")
-        teams = (f'<p><a class="pill" href="{s}/teams.html">Team stats: table and charts</a></p>'
-                 if (site_dir / s / "teams.html").exists() else "")
+        pills = [f'<a class="pill" href="{s}/{f}">{t}</a>' for f, t in
+                 (("standings.html", "Standings"), ("teams.html", "Team stats")) if (site_dir / s / f).exists()]
+        teams = f'<p class="pills">{" ".join(pills)}</p>' if pills else ""
         blocks.append(f"<section><h2>{R.season_label(s)}</h2>{teams}<div class='cards'>{''.join(cards)}</div></section>")
     body = f"""
 <header class="page-head">
   <h1>EuroLeague round reports</h1>
   <p class="meta">Results, standout players, team form and comparisons with past seasons after every round,
-  plus a team stats page for each season.</p>
+  plus standings and team stats pages for each season.</p>
 </header>
 <main>{''.join(blocks) or '<p>No rounds yet.</p>'}</main>
 <footer><p>Built from the official EuroLeague box scores by <code>python -m elstats refresh</code>.</p></footer>"""
@@ -114,7 +124,8 @@ def write_assets(site_dir: Path) -> None:
     a.mkdir(parents=True, exist_ok=True)
     (a / "site.css").write_text(CSS)
     (a / "site.js").write_text(JS)
-    (a / "teams.js").write_text((Path(__file__).parent / "assets" / "teams.js").read_text())
+    for js in ("teams.js", "standings.js"):
+        (a / js).write_text((Path(__file__).parent / "assets" / js).read_text())
     (site_dir / ".nojekyll").write_text("")
 
 
@@ -261,6 +272,19 @@ tfoot td { font-weight: 600; border-top: 2px solid var(--line); color: var(--ink
 .chip { font-size: 0.84rem; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
 figure h3 { margin-top: 8px; }
 svg.chart .bar.flat { stroke: var(--base); }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.crumbs a[aria-current] { color: var(--ink); text-decoration: none; font-weight: 600; }
+.sw.zone-po { background: var(--zone-po); border-radius: 2px; } .sw.zone-pi { background: var(--zone-pi); border-radius: 2px; }
+svg.race .band.po { fill: var(--zone-po); opacity: 0.08; } svg.race .band.pi { fill: var(--zone-pi); opacity: 0.12; }
+svg.race .track { fill: none; stroke: var(--base); stroke-width: 1.5; opacity: 0.45; }
+svg.race .dot { fill: var(--base); stroke: none; opacity: 0.6; }
+svg.race .line.hi .track { stroke: var(--accent); stroke-width: 2.5; opacity: 1; }
+svg.race .line.hi .dot { fill: var(--accent); opacity: 1; stroke: var(--bg); stroke-width: 1.5; }
+svg.race .line { cursor: pointer; }
+svg.race .line:hover .track { stroke: var(--ink); opacity: 1; stroke-width: 2.5; }
+svg.race .line:hover .dot { fill: var(--ink); opacity: 1; }
+svg.race .name { fill: var(--ink-2); font-size: 11px; }
+svg.race .name.strong { fill: var(--ink); font-weight: 600; }
 svg.chart .halo { paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
 
 @media (max-width: 600px) {
