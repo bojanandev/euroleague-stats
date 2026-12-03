@@ -11,6 +11,7 @@ import pandas as pd
 PBP_PERIOD_KEYS = ["FirstQuarter", "SecondQuarter", "ThirdQuarter", "ForthQuarter", "ExtraTime"]
 QUARTER_SECONDS = 600
 OT_SECONDS = 300
+LATE_ENTRY_SECONDS = 5
 
 
 def _s(v):
@@ -251,11 +252,21 @@ def pbp_table(raw: dict, season: str, game_code: int, home_code: str | None = No
     if df.empty:
         return df
     df = df.sort_values(["period", "event_num"], kind="stable").reset_index(drop=True)
-    # Scores are only filled on scoring plays: carry them forward.
-    df["home_score"] = df["home_score"].ffill().fillna(0).astype("Int64")
-    df["away_score"] = df["away_score"].ffill().fillna(0).astype("Int64")
-    # Fill missing clocks (e.g. "Begin Period") with the previous value.
+    # Fill missing clocks with the previous event's value.
     df["seconds_elapsed"] = df["seconds_elapsed"].ffill().astype("Int64")
+    # event_num is entry order, which is game order except that scorers sometimes
+    # add a missed play minutes later. The clock itself jitters by a second or two,
+    # so only events more than LATE_ENTRY_SECONDS behind the clock so far are moved
+    # back to their clock position; everything else keeps entry order.
+    run_max = df.groupby("period")["seconds_elapsed"].cummax()
+    late = df["seconds_elapsed"] < run_max - LATE_ENTRY_SECONDS
+    df["_key"] = run_max.where(~late, df["seconds_elapsed"])
+    df["_late"] = late.astype(int)
+    df = (df.sort_values(["period", "_key", "_late", "event_num"], kind="stable")
+            .drop(columns=["_key", "_late"]).reset_index(drop=True))
+    # Scores are only filled on scoring plays: carry them forward (they never go down).
+    for col in ("home_score", "away_score"):
+        df[col] = df[col].ffill().fillna(0).cummax().astype("Int64")
     return df
 
 

@@ -58,6 +58,18 @@ def test_pbp_overtime_periods():
     assert df["seconds_elapsed"].tolist() == [2400, 2700, 2700, 3000]
 
 
+def test_pbp_late_entries_are_put_in_clock_order():
+    raw = {"CodeTeamA": "AAA", "CodeTeamB": "BBB", "ForthQuarter": [
+        {"NUMBEROFPLAY": 1, "PLAYTYPE": "2FGM", "MARKERTIME": "01:00", "POINTS_A": 80, "POINTS_B": 70},
+        {"NUMBEROFPLAY": 2, "PLAYTYPE": "EG", "MARKERTIME": ""},
+        # basket from 05:52 entered after the end of the game
+        {"NUMBEROFPLAY": 3, "PLAYTYPE": "2FGM", "MARKERTIME": "05:52", "POINTS_A": 70, "POINTS_B": 60},
+    ]}
+    df = T.pbp_table(raw, "E2024", 1)
+    assert df["event_num"].tolist() == [3, 1, 2]
+    assert df["home_score"].iloc[-1] == 80
+
+
 def test_shots_table():
     df = T.shots_table(load("shots_E2025_1.json"), "E2025", 1, home_code="IST")
     assert set(df["shot_type"]) == {"2PT", "3PT", "FT"}

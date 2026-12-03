@@ -62,9 +62,15 @@ One row per player listed in a game's box score. Same stat columns as `team_boxs
 ## play_by_play
 Every logged event. Source: `live.euroleague.net/api/PlayByPlay`.
 
+Rows are in game order. That is mostly the feed's entry order (`event_num`), but scorers sometimes
+enter a missed play minutes later; those late entries are moved back to their clock position.
+Final `home_score`/`away_score` match the official result in every game. In about 200 of ~150k
+scoring events the feed's running score jumps by a different amount than the play is worth
+(scorer corrections), so count points from `play_type` / `shots`, not from score differences.
+
 | column | meaning |
 |---|---|
-| event_num | event sequence number within the game |
+| event_num | feed's entry sequence number within the game (join key to `shots.event_num`) |
 | period | 1-4 quarters, 5+ overtimes |
 | minute | game minute (1-40, 41+ in OT) |
 | clock | time left in the period, `MM:SS` |
