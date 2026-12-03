@@ -1,0 +1,55 @@
+// Tooltips for chart marks (hover, keyboard focus, tap) and click-to-sort tables.
+(function () {
+  const tip = document.getElementById('tip');
+  function show(el, x, y) {
+    tip.textContent = el.getAttribute('data-tip');
+    tip.hidden = false;
+    const r = tip.getBoundingClientRect();
+    let left = x + 14, top = y + 14;
+    if (left + r.width > window.innerWidth - 8) left = x - r.width - 14;
+    if (left < 8) left = 8;
+    if (top + r.height > window.innerHeight - 8) top = y - r.height - 14;
+    tip.style.left = left + 'px'; tip.style.top = top + 'px';
+  }
+  function hide() { if (tip) tip.hidden = true; }
+  if (tip) {
+    document.querySelectorAll('[data-tip]').forEach(function (el) {
+      el.addEventListener('pointermove', function (e) { show(el, e.clientX, e.clientY); });
+      el.addEventListener('pointerleave', hide);
+      el.addEventListener('focus', function () {
+        const b = el.getBoundingClientRect(); show(el, b.left + b.width / 2, b.top + b.height / 2);
+      });
+      el.addEventListener('blur', hide);
+    });
+    window.addEventListener('scroll', hide, { passive: true });
+  }
+
+  function value(td) {
+    const t = td.textContent.trim().replace('\u2212', '-').replace('%', '');
+    if (t === '' || t === '\u2013') return null;
+    const m = t.match(/^[-+]?\d+(\.\d+)?/);
+    return m && /^[-+]?[\d.]+(\u2013\d+)?$/.test(t.split(' ')[0]) ? parseFloat(m[0]) : t.toLowerCase();
+  }
+  document.querySelectorAll('table.sortable').forEach(function (table) {
+    const ths = table.querySelectorAll('th');
+    ths.forEach(function (th, i) {
+      th.tabIndex = 0;
+      function sort() {
+        const desc = th.getAttribute('aria-sort') !== 'descending';
+        ths.forEach(function (h) { h.removeAttribute('aria-sort'); });
+        th.setAttribute('aria-sort', desc ? 'descending' : 'ascending');
+        const body = table.tBodies[0];
+        const rows = Array.from(body.rows);
+        rows.sort(function (a, b) {
+          const x = value(a.cells[i]), y = value(b.cells[i]);
+          if (x === null) return 1; if (y === null) return -1;
+          const c = (typeof x === 'number' && typeof y === 'number') ? x - y : String(x).localeCompare(String(y));
+          return desc ? -c : c;
+        });
+        rows.forEach(function (r) { body.appendChild(r); });
+      }
+      th.addEventListener('click', sort);
+      th.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sort(); } });
+    });
+  });
+})();

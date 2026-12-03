@@ -4,7 +4,7 @@ Personal EuroLeague analysis: round-by-round (gameday) look at the current seaso
 with past seasons for context.
 
 This repo currently holds the data pipeline (step 1), the gameday refresh with advanced stats (step 2)
-and a round report with charts (step 3). It pulls from the official
+and round reports published as a web page (step 3). It pulls from the official
 EuroLeague APIs (free, no key) and saves clean tables for the current season plus
 the three before it.
 
@@ -70,22 +70,27 @@ The EuroLeague CDN rate-limits bursts (HTTP 429), so requests are throttled to j
 second and retried with backoff. Any game whose feeds still fail is reported at the end and
 picked up again on the next run.
 
-## Round report
+## Round report website
 
-`refresh` finishes by writing a short report on the latest complete round to
-`reports/<season>/round-<nn>/README.md`, with its charts next to it as PNGs (it renders on GitHub).
-To write one again without fetching anything:
+`refresh` finishes by writing a web page for the latest complete round to
+`site/<season>/round-<nn>.html` and updating the index at `site/index.html`. Pages are plain
+HTML with interactive charts (hover or tap a mark for details, click a table column to sort) and
+follow the system's light or dark mode. Open `site/index.html` locally, or see the published copy
+on GitHub Pages: a workflow (`.github/workflows/pages.yml`) publishes `site/` whenever it changes
+on main.
 
 ```bash
-python -m elstats report                     # latest complete round of the newest season
+python -m elstats report                     # rebuild the latest complete round's page, no network
 python -m elstats report --round 14          # a specific round
-python -m elstats refresh --no-report        # refresh without the report
+python -m elstats report --all               # every complete round of the season
+python -m elstats report --season 2025 --all # a past season
+python -m elstats refresh --no-report        # refresh without touching the site
 ```
 
-Sample: [reports/E2026/round-14](reports/E2026/round-14/README.md). Each report has:
+Each round page has:
 
-- **Results**: scores, margins, pace and each game's top performer; home record and the closest and
-  most lopsided games.
+- **Results**: scores, margins, pace and each game's top performer; home record, average margin,
+  closest and most lopsided games.
 - **Standout players**: the round's 10 best games by PIR with TS% and usage, compared with each
   player's own average before the round; the biggest jumps and the quiet rounds from regular producers;
   a usage vs true shooting chart.
@@ -102,14 +107,16 @@ elstats/
   client.py      HTTP client for api-live.euroleague.net and live.euroleague.net
   transform.py   raw JSON -> tidy DataFrames
   advanced.py    possessions, ratings, four factors, usage, form tables
-  report.py      round report (Markdown + PNG charts)
+  report.py      round report page (HTML)
+  svg.py         inline SVG charts with tooltips
+  site.py        site index, shared CSS / JS
   pipeline.py    incremental fetch, table build, load()
   __main__.py    CLI
 tests/           unit tests on saved API responses (pytest)
 docs/            data dictionary and advanced-stat formulas
 data/processed/  output tables (committed)
 data/raw/        API cache (not committed)
-reports/         round reports (committed)
+site/            round report website (committed, published by GitHub Pages)
 ```
 
 ## Tests

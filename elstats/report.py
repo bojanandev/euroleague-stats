@@ -1,11 +1,10 @@
-"""Round report: a short Markdown write-up with charts after each gameday.
+"""Round report: one web page per round, built from the processed tables.
 
     python -m elstats report                 # latest complete round of the newest season on disk
     python -m elstats report --round 14      # a specific regular-season round
 
-`python -m elstats refresh` also writes the report for the latest complete round.
-Output goes to ``reports/<season>/round-<n>/`` (``README.md`` plus PNG charts), so it
-renders on GitHub and in any Markdown viewer.
+`python -m elstats refresh` also writes the page for the latest complete round and rebuilds the
+site index (see ``site.py``). Pages go to ``site/<season>/round-<nn>.html``.
 
 Sections: the round's results, standout players (best games, biggest jumps over their own
 average), team form (standings movement, season vs last-5 net rating) and the same point in
@@ -15,19 +14,18 @@ Everything is read from the processed tables, so the report needs no network.
 from __future__ import annotations
 
 import logging
-import os
 from dataclasses import dataclass
-from pathlib import Path
+from functools import lru_cache
+from html import escape
 
 import numpy as np
 import pandas as pd
 
 from . import pipeline as P
+from . import svg
 from .advanced import FT_WEIGHT, player_totals
 
 log = logging.getLogger("elstats")
-
-REPORTS_DIR = Path(os.environ.get("ELSTATS_REPORTS_DIR", "reports"))
 
 MIN_MINUTES = 10        # a "game" for round leaderboards
 SCATTER_MINUTES = 15    # players shown in the usage / efficiency chart
@@ -42,22 +40,29 @@ SHORT = {
     "PAN": "Panathinaikos", "PAR": "Partizan", "PRS": "Paris", "RED": "Crvena Zvezda",
     "TEL": "Maccabi Tel Aviv", "ULK": "Fenerbahce", "VIR": "Virtus Bologna", "ZAL": "Zalgiris",
 }
-
-# Colours (light surface): one highlight hue, gray for context, blue/red for up/down.
-INK, INK_2, GRID = "#191919", "#666666", "#e6e6e6"
-HIGHLIGHT, CONTEXT = "#257de0", "#b3b3b3"
-UP, DOWN = "#257de0", "#ec4647"
+SUFFIXES = {"II", "III", "IV", "V", "JR", "SR"}
 
 
 # --------------------------------------------------------------------------
 # helpers
 # --------------------------------------------------------------------------
+@lru_cache(maxsize=None)
+def _load(table: str, season: str | None) -> pd.DataFrame:
+    return P.load(table, season)
+
+
+def load(table: str, season: str | None = None) -> pd.DataFrame:
+    """Cached ``pipeline.load``; a site build reads the same tables for every round."""
+    return _load(table, season).copy()
+
+
+def clear_cache() -> None:
+    _load.cache_clear()
+
+
 def season_label(season: str) -> str:
     y = int(season[1:])
     return f"{y}-{str(y + 1)[-2:]}"
-
-
-SUFFIXES = {"II", "III", "IV", "V", "JR", "SR"}
 
 
 def player_label(name: str) -> str:
@@ -66,8 +71,18 @@ def player_label(name: str) -> str:
         return ""
     last, _, first = name.partition(",")
     words = f"{first.strip()} {last.strip()}".split()
-    return " ".join((w.title() if w.upper().startswith(("JR", "SR")) else w.upper())
-                    if w.upper().rstrip(".") in SUFFIXES else w.title() for w in words)
+    def word(w):
+        if w.upper().rstrip(".") in SUFFIXES:
+            return w.title() if w.upper().startswith(("JR", "SR")) else w.upper()
+        if len(w) <= 3 and not set(w.upper()) & set("AEIOUY"):  # initials such as TJ or CJ
+            return w.upper()
+        return w.title()
+    return " ".join(word(w) for w in words)
+
+
+def last_name(name: str) -> str:
+    words = [w for w in player_label(name).split() if w.upper().rstrip(".") not in SUFFIXES]
+    return words[-1] if words else ""
 
 
 def team_label(code: str, names: dict[str, str] | None = None) -> str:
@@ -81,17 +96,22 @@ def pct(x, digits=1) -> str:
 def num(x, digits=1, sign=False) -> str:
     if pd.isna(x):
         return "–"
-    return f"{x:+.{digits}f}" if sign else f"{x:.{digits}f}"
+    s = f"{x:+.{digits}f}" if sign else f"{x:.{digits}f}"
+    return s.replace("-", "−")
 
 
-def md_table(df: pd.DataFrame, align: str | None = None) -> str:
-    """Render a small DataFrame of strings as a Markdown table. align: 'l'/'r' per column."""
-    cols = list(df.columns)
+def html_table(cols: list[str], rows: list[list], align: str | None = None, cls: str = "") -> str:
+    """Cells are inserted as-is (already escaped HTML). align: 'l'/'r' per column."""
     align = align or "l" + "r" * (len(cols) - 1)
-    head = "| " + " | ".join(cols) + " |"
-    sep = "|" + "|".join(":---" if a == "l" else "---:" for a in align) + "|"
-    rows = ["| " + " | ".join(str(v) for v in r) + " |" for r in df.itertuples(index=False)]
-    return "\n".join([head, sep, *rows])
+    a = ["num" if x == "r" else "" for x in align]
+    head = "".join(f'<th class="{c}" scope="col">{escape(h)}</th>' for h, c in zip(cols, a))
+    body = "".join("<tr>" + "".join(f'<td class="{c}">{v}</td>' for v, c in zip(r, a)) + "</tr>" for r in rows)
+    return (f'<div class="table-wrap"><table class="{cls}"><thead><tr>{head}</tr></thead>'
+            f"<tbody>{body}</tbody></table></div>")
+
+
+def ul(items: list[str]) -> str:
+    return "<ul>" + "".join(f"<li>{i}</li>" for i in items) + "</ul>" if items else ""
 
 
 def available_seasons() -> list[str]:
@@ -101,14 +121,18 @@ def available_seasons() -> list[str]:
     return sorted(p.name for p in base.iterdir() if p.is_dir() and (p / "games.parquet").exists())
 
 
-def latest_complete_round(season: str, phase: str = "RS") -> int | None:
-    g = P.load("games", season)
+def complete_rounds(season: str, phase: str = "RS") -> list[int]:
+    g = load("games", season)
     g = g[g["phase"] == phase]
     if g.empty:
-        return None
+        return []
     by = g.groupby("round")["played"].agg(["sum", "size"])
-    done = by[by["sum"] == by["size"]]
-    return int(done.index.max()) if not done.empty else None
+    return [int(r) for r in by[by["sum"] == by["size"]].index]
+
+
+def latest_complete_round(season: str, phase: str = "RS") -> int | None:
+    done = complete_rounds(season, phase)
+    return max(done) if done else None
 
 
 def league_profile(team_box: pd.DataFrame, team_adv: pd.DataFrame) -> dict[str, float]:
@@ -125,7 +149,7 @@ def league_profile(team_box: pd.DataFrame, team_adv: pd.DataFrame) -> dict[str, 
 
 
 # --------------------------------------------------------------------------
-# data for one report
+# data for one round
 # --------------------------------------------------------------------------
 @dataclass
 class RoundData:
@@ -133,10 +157,8 @@ class RoundData:
     phase: str
     rnd: int
     games: pd.DataFrame          # the round's games
-    all_games: pd.DataFrame      # the whole season schedule
     pa: pd.DataFrame             # player_advanced, whole season
     ta: pd.DataFrame             # team_advanced, whole season
-    tb: pd.DataFrame             # team_boxscores, whole season
     form: pd.DataFrame           # team_form, whole season
     standings: pd.DataFrame      # whole season
     names: dict[str, str]
@@ -144,7 +166,7 @@ class RoundData:
 
 
 def load_round(season: str, rnd: int, phase: str = "RS") -> RoundData:
-    games = P.load("games", season)
+    games = load("games", season)
     rg = games[(games["phase"] == phase) & (games["round"] == rnd)].sort_values("utc_date")
     if rg.empty:
         raise ValueError(f"{season} has no {phase} round {rnd}")
@@ -153,19 +175,26 @@ def load_round(season: str, rnd: int, phase: str = "RS") -> RoundData:
                     int(rg["played"].sum()), len(rg))
     names = dict(zip(games["home_code"], games["home_name"])) | dict(zip(games["away_code"], games["away_name"]))
     return RoundData(
-        season=season, phase=phase, rnd=rnd, games=rg[rg["played"]], all_games=games,
-        pa=P.load("player_advanced", season), ta=P.load("team_advanced", season),
-        tb=P.load("team_boxscores", season), form=P.load("team_form", season),
-        standings=P.load("standings", season), names=names,
+        season=season, phase=phase, rnd=rnd, games=rg[rg["played"]],
+        pa=load("player_advanced", season), ta=load("team_advanced", season),
+        form=load("team_form", season), standings=load("standings", season), names=names,
         past=[s for s in available_seasons() if s < season],
     )
+
+
+def _section(id_: str, title: str, *body: str) -> str:
+    return f'<section id="{id_}"><h2>{escape(title)}</h2>{"".join(body)}</section>'
+
+
+def _figure(chart: str, caption: str) -> str:
+    return f'<figure>{chart}<figcaption>{caption}</figcaption></figure>'
 
 
 # --------------------------------------------------------------------------
 # sections
 # --------------------------------------------------------------------------
 def section_results(d: RoundData) -> tuple[str, dict]:
-    g = d.games.copy()
+    g = d.games
     ta = d.ta[(d.ta["phase"] == d.phase) & (d.ta["round"] == d.rnd)]
     pace = ta.groupby("game_code")["pace"].first()
     pa = d.pa[(d.pa["phase"] == d.phase) & (d.pa["round"] == d.rnd) & (d.pa["minutes"] > 0)]
@@ -174,43 +203,42 @@ def section_results(d: RoundData) -> tuple[str, dict]:
     rows = []
     for r in g.itertuples():
         hs, as_ = int(r.home_score), int(r.away_score)
-        home, away = team_label(r.home_code, d.names), team_label(r.away_code, d.names)
-        score = f"{hs}-{as_}" + (f" ({r.ot_periods}OT)" if r.ot_periods else "")
+        home, away = escape(team_label(r.home_code, d.names)), escape(team_label(r.away_code, d.names))
+        score = f"{hs}–{as_}" + (f" <small>({r.ot_periods}OT)</small>" if r.ot_periods else "")
         if hs > as_:
-            home = f"**{home}**"
+            home = f"<strong>{home}</strong>"
         else:
-            away = f"**{away}**"
+            away = f"<strong>{away}</strong>"
         t = top.loc[r.game_code] if r.game_code in top.index else None
-        best = f"{player_label(t.player_name)} ({t.team_code}) {int(t.pir)}" if t is not None else "–"
+        best = (f"{escape(player_label(t.player_name))} <span class='muted'>{t.team_code}</span> {int(t.pir)}"
+                if t is not None else "–")
         rows.append([home, score, away, abs(hs - as_), num(pace.get(r.game_code), 1), best])
-    table = md_table(pd.DataFrame(rows, columns=["Home", "Score", "Away", "Margin", "Pace", "Top PIR"]),
-                     "lrlrrl")
+    table = html_table(["Home", "Score", "Away", "Margin", "Pace", "Top PIR"], rows, "lrlrrl", "results")
 
     margins = (g["home_score"] - g["away_score"]).abs()
     home_w = int((g["home_score"] > g["away_score"]).sum())
-    season_ta = d.ta[d.ta["phase"] == d.phase]
+    season_ta = d.ta[(d.ta["phase"] == d.phase) & (d.ta["round"] <= d.rnd)]
     season_pace = (season_ta["poss"].sum() * 40) / (season_ta["minutes"].sum() / 5)
     round_pace = (ta["poss"].sum() * 40) / (ta["minutes"].sum() / 5)
-    closest = g.loc[margins.idxmin()]
-    biggest = g.loc[margins.idxmax()]
-    facts = {"home_w": home_w, "n": len(g)}
+    closest, biggest = g.loc[margins.idxmin()], g.loc[margins.idxmax()]
 
     def game_txt(r):
         w, l = (r.home_code, r.away_code) if r.home_score > r.away_score else (r.away_code, r.home_code)
         ws, ls = max(r.home_score, r.away_score), min(r.home_score, r.away_score)
-        return f"{team_label(w, d.names)} {int(ws)}-{int(ls)} {team_label(l, d.names)}"
+        return escape(f"{team_label(w, d.names)} {int(ws)}–{int(ls)} {team_label(l, d.names)}")
 
     ot = int((g["ot_periods"] > 0).sum())
-    bullets = [
-        f"Home teams went **{home_w}-{len(g) - home_w}**; average margin **{margins.mean():.1f}** points"
-        + (f"; {ot} game(s) went to overtime." if ot else "."),
-        f"Closest: {game_txt(closest)}. Most lopsided: {game_txt(biggest)}.",
-        f"Pace this round **{round_pace:.1f}** possessions per 40 minutes (season: {season_pace:.1f}).",
-    ]
-    return "## Results\n\n" + table + "\n\n" + "\n".join(f"- {b}" for b in bullets) + "\n", facts
+    tiles = [("Home record", f"{home_w}–{len(g) - home_w}"), ("Avg margin", f"{margins.mean():.1f}"),
+             ("Pace", f"{round_pace:.1f}", f"season {season_pace:.1f}"), ("Overtime", str(ot))]
+    tiles_html = '<div class="tiles">' + "".join(
+        f'<div class="tile"><div class="tile-label">{t[0]}</div><div class="tile-value">{t[1]}</div>'
+        + (f'<div class="tile-sub">{t[2]}</div>' if len(t) > 2 else "") + "</div>" for t in tiles) + "</div>"
+    notes = ul([f"Closest: {game_txt(closest)}. Most lopsided: {game_txt(biggest)}."])
+    facts = {"closest": game_txt(closest), "biggest": game_txt(biggest), "home_w": home_w, "n": len(g)}
+    return _section("results", "Results", tiles_html, table, notes), facts
 
 
-def section_players(d: RoundData, out: Path) -> str:
+def section_players(d: RoundData) -> tuple[str, dict]:
     pa = d.pa[d.pa["phase"] == d.phase]
     rnd = pa[(pa["round"] == d.rnd) & (pa["minutes"] >= MIN_MINUTES)].copy()
     won = d.ta.set_index(["game_code", "team_code"])["won"]
@@ -226,51 +254,72 @@ def section_players(d: RoundData, out: Path) -> str:
     best = rnd.sort_values(["pir", "pts"], ascending=False).head(10)
     rows = []
     for r in best.itertuples():
-        rows.append([player_label(r.player_name), team_label(r.team_code, d.names),
+        rows.append([escape(player_label(r.player_name)), escape(team_label(r.team_code, d.names)),
                      ("W" if r.won else "L") + f" vs {r.opp_code}", f"{r.minutes:.0f}", int(r.pts),
-                     int(r.reb), int(r.ast), f"**{int(r.pir)}**", pct(r.ts_pct, 0), num(r.usg_pct, 0),
-                     num(r.pir_vs_avg, 1, sign=True)])
-    top_table = md_table(pd.DataFrame(rows, columns=[
-        "Player", "Team", "Game", "MIN", "PTS", "REB", "AST", "PIR", "TS%", "USG%", "PIR vs avg"]),
-        "lll" + "r" * 8)
+                     int(r.reb), int(r.ast), f"<strong>{int(r.pir)}</strong>", pct(r.ts_pct, 0),
+                     num(r.usg_pct, 0), num(r.pir_vs_avg, 1, sign=True)])
+    top_table = html_table(["Player", "Team", "Game", "MIN", "PTS", "REB", "AST", "PIR", "TS%", "USG%",
+                            "PIR vs avg"], rows, "lll" + "r" * 8, "sortable")
+
+    def who(r):
+        return f"<strong>{escape(player_label(r.player_name))}</strong> ({escape(team_label(r.team_code, d.names))})"
 
     jumps = rnd.dropna(subset=["pir_vs_avg"]).sort_values("pir_vs_avg", ascending=False).head(5)
-    jump_lines = [f"{player_label(r.player_name)} ({team_label(r.team_code, d.names)}): {int(r.pir)} PIR, "
-                  f"{int(r.pts)} pts, against an average of {r.prior_pir:.1f} PIR / {r.prior_pts:.1f} pts"
-                  for r in jumps.itertuples()]
+    jump_lines = [f"{who(r)}: {int(r.pir)} PIR, {int(r.pts)} pts, against an average of "
+                  f"{r.prior_pir:.1f} PIR / {r.prior_pts:.1f} pts" for r in jumps.itertuples()]
     dips = rnd.dropna(subset=["pir_vs_avg"])
     dips = dips[dips["prior_pir"] >= 12].sort_values("pir_vs_avg").head(3)
-    dip_lines = [f"{player_label(r.player_name)} ({team_label(r.team_code, d.names)}): {int(r.pir)} PIR "
-                 f"in {r.minutes:.0f} min, usually {r.prior_pir:.1f}" for r in dips.itertuples()]
+    dip_lines = [f"{who(r)}: {int(r.pir)} PIR in {r.minutes:.0f} min, usually {r.prior_pir:.1f}"
+                 for r in dips.itertuples()]
 
     # historical context for the round's best game
-    allpa = P.load("player_advanced")
+    allpa = load("player_advanced")
     allpa = allpa[allpa["minutes"] > 0]
     top = best.iloc[0]
     share = (allpa["pir"] >= top["pir"]).mean()
     since = season_label(min(allpa["season"]))
-    context = (f"{player_label(top.player_name)}'s {int(top.pir)} PIR was the round's best; "
-               f"only {100 * share:.1f}% of individual games since {since} reached that.")
+    context = (f"<p>{escape(player_label(top.player_name))}'s {int(top.pir)} PIR was the round's best; "
+               f"only {100 * share:.1f}% of individual games since {since} reached that.</p>")
 
-    chart = chart_usage_efficiency(d, rnd, best.head(8)["player_id"].tolist(), out / "players.png")
-    return "\n".join([
-        "## Standout players\n",
-        f"Best games of the round by PIR (minimum {MIN_MINUTES} minutes). *PIR vs avg* compares with the "
-        f"player's own average before this round (shown once they have {PRIOR_GAMES}+ games).\n",
-        top_table, "", context, "",
-        *(["**Biggest jumps over their own average**\n", *[f"- {x}" for x in jump_lines], ""]
-          if jump_lines else []),
-        *(["**Quiet rounds from regular producers** (12+ PIR average)\n", *[f"- {x}" for x in dip_lines], ""]
-          if dip_lines else []),
-        f"![Usage vs true shooting]({chart.name})", "",
-    ])
+    # usage vs efficiency
+    season = pa[pa["round"] <= d.rnd]
+    lg_ts = season["pts"].sum() / (2 * (season["fga"].sum() + FT_WEIGHT * season["fta"].sum()))
+    hi = set(best.head(8)["player_id"])
+    pts = rnd[(rnd["minutes"] >= SCATTER_MINUTES) & rnd["usg_pct"].notna() & rnd["ts_pct"].notna()]
+    points = [{
+        "x": float(r.usg_pct), "y": float(100 * r.ts_pct), "highlight": r.player_id in hi,
+        "label": f"{last_name(r.player_name)} {int(r.pir)}" if r.player_id in hi else "",
+        "tip": f"{player_label(r.player_name)} ({r.team_code} vs {r.opp_code}) · {int(r.pts)} pts, "
+               f"{int(r.pir)} PIR · usage {r.usg_pct:.0f}%, TS {100 * r.ts_pct:.0f}% · {r.minutes:.0f} min",
+    } for r in pts.itertuples()]
+    chart = svg.scatter(points, x_label="Usage % (share of team possessions used while on court)",
+                        y_label="True shooting %", ref_y=100 * lg_ts,
+                        ref_label=f"season average TS {100 * lg_ts:.0f}%",
+                        title=f"Round {d.rnd} usage vs true shooting")
+    legend = ('<div class="legend"><span><i class="sw hi"></i>Top 8 by PIR</span>'
+              f'<span><i class="sw base"></i>Other players with {SCATTER_MINUTES}+ minutes</span></div>')
+
+    body = [
+        f"<p class='lede'>Best games of the round by PIR (minimum {MIN_MINUTES} minutes). <em>PIR vs avg</em> "
+        f"compares with the player's own average before this round (shown once they have {PRIOR_GAMES}+ games). "
+        "Click a column to sort.</p>",
+        top_table, context,
+        _figure(legend + chart, "Who carried the load, and how efficiently. Hover or tap a dot for the line."),
+    ]
+    if jump_lines:
+        body += ["<h3>Biggest jumps over their own average</h3>", ul(jump_lines)]
+    if dip_lines:
+        body += ["<h3>Quiet rounds from regular producers</h3>",
+                 "<p class='muted'>Players averaging 12+ PIR before this round.</p>", ul(dip_lines)]
+    facts = {"top": f"{player_label(top.player_name)} {int(top.pir)} PIR"}
+    return _section("players", "Standout players", *body), facts
 
 
-def section_form(d: RoundData, out: Path) -> str:
+def section_form(d: RoundData) -> tuple[str, dict]:
     st = d.standings
     cur = st[st["round"] == d.rnd].sort_values("position")
     if cur.empty:
-        return ""
+        return "", {}
     prev = st[st["round"] == d.rnd - 1].set_index("team_code")["position"]
 
     # each team's form row as of its last game in or before this round
@@ -284,39 +333,57 @@ def section_form(d: RoundData, out: Path) -> str:
             mv = ""
         else:
             delta = int(move) - int(r.position)
-            mv = f"▲{delta}" if delta > 0 else (f"▼{-delta}" if delta < 0 else "–")
+            mv = (f"<span class='up'>▲{delta}</span>" if delta > 0
+                  else f"<span class='down'>▼{-delta}</span>" if delta < 0 else "<span class='muted'>–</span>")
         fr = f.loc[r.team_code] if r.team_code in f.index else None
         n_std = fr["net_rtg_std"] if fr is not None else np.nan
         n_l5 = fr["net_rtg_last5"] if fr is not None else np.nan
-        rows.append([int(r.position), team_label(r.team_code, d.names), f"{int(r.wins)}-{int(r.losses)}", mv,
-                     " ".join(r.last5_form) if isinstance(r.last5_form, str) else "",
-                     num(r.point_diff, 0, sign=True), num(n_std, 1, sign=True), num(n_l5, 1, sign=True),
-                     num(n_l5 - n_std, 1, sign=True)])
-    table = md_table(pd.DataFrame(rows, columns=[
-        "#", "Team", "W-L", "Move", "Last 5", "Pt diff", "Net rtg (season)", "Net rtg (last 5)", "Trend"]),
-        "rlrlrrrrr")
+        last5 = "".join(f"<i class='res {'w' if c == 'W' else 'l'}'>{c}</i>"
+                        for c in (r.last5_form if isinstance(r.last5_form, str) else ""))
+        zone = "z-po" if r.position <= DIRECT_PLAYOFF else "z-pi" if r.position <= PLAY_IN else ""
+        rows.append([f"<span class='pos {zone}'>{int(r.position)}</span>",
+                     escape(team_label(r.team_code, d.names)), f"{int(r.wins)}–{int(r.losses)}", mv,
+                     f"<span class='form'>{last5}</span>", num(r.point_diff, 0, sign=True),
+                     num(n_std, 1, sign=True), num(n_l5, 1, sign=True), num(n_l5 - n_std, 1, sign=True)])
+    table = html_table(["#", "Team", "W–L", "Move", "Last 5", "Pt diff", "Net rtg (season)",
+                        "Net rtg (last 5)", "Trend"], rows, "rlrllrrrr", "sortable standings")
 
     fr = f.assign(trend=f["net_rtg_last5"] - f["net_rtg_std"])
     hot = fr.sort_values("trend", ascending=False).head(3)
     cold = fr.sort_values("trend").head(3)
 
     def lst(x):
-        return ", ".join(f"{team_label(c, d.names)} ({t:+.1f})" for c, t in zip(x.index, x["trend"]))
+        return ", ".join(f"{escape(team_label(c, d.names))} ({num(t, 1, sign=True)})"
+                         for c, t in zip(x.index, x["trend"]))
 
-    chart = chart_form(d, f, out / "form.png")
-    trends = ([f"- Heating up: {lst(hot)}.", f"- Cooling off: {lst(cold)}.", ""]
-              if d.rnd > 5 else [])  # last 5 equals the season until round 6
-    return "\n".join([
-        "## Team form\n",
-        f"Standings after round {d.rnd}" + (f", with movement from round {d.rnd - 1}" if d.rnd > 1 else "")
-        + ". Net rating is points scored minus allowed per 100 possessions; *Trend* is last 5 games minus season.\n",
-        table, "",
-        *trends,
-        f"![Net rating, season vs last 5 games]({chart.name})", "",
-    ])
+    trends = (ul([f"<strong>Heating up:</strong> {lst(hot)}.", f"<strong>Cooling off:</strong> {lst(cold)}."])
+              if d.rnd > 5 else "")  # last 5 equals the season until round 6
+
+    ff = f.sort_values("net_rtg_last5", ascending=False)
+    chart = svg.dumbbell([{
+        "name": team_label(c, d.names), "a": float(r["net_rtg_std"]), "b": float(r["net_rtg_last5"]),
+        "tip": f"{team_label(c, d.names)} · season {num(r['net_rtg_std'], 1, sign=True)}, last 5 "
+               f"{num(r['net_rtg_last5'], 1, sign=True)} ({int(r['wins_last5'])}–"
+               f"{int(min(5, r['games_to_date']) - r['wins_last5'])}) · ORtg {r['ortg_last5']:.1f}, "
+               f"DRtg {r['drtg_last5']:.1f} in last 5",
+    } for c, r in ff.iterrows()], x_label="Net rating (points per 100 possessions, scored minus allowed)",
+        title=f"Net rating after round {d.rnd}, season vs last 5 games")
+    legend = ('<div class="legend"><span><i class="sw base"></i>Season to date</span>'
+              '<span><i class="sw up"></i>Last 5, better than season</span>'
+              '<span><i class="sw down"></i>Last 5, worse than season</span></div>')
+
+    lede = (f"<p class='lede'>Standings after round {d.rnd}"
+            + (f", with movement from round {d.rnd - 1}" if d.rnd > 1 else "")
+            + f". Top {DIRECT_PLAYOFF} go straight to the playoffs, {DIRECT_PLAYOFF + 1}–{PLAY_IN} to the play-in. "
+            "Net rating is points scored minus allowed per 100 possessions; <em>Trend</em> is last 5 games "
+            "minus season.</p>")
+    leader = cur.iloc[0]
+    facts = {"leader": f"{team_label(leader.team_code, d.names)} {int(leader.wins)}–{int(leader.losses)}"}
+    return _section("form", "Team form", lede, table, trends,
+                    _figure(legend + chart, "Sorted by last-5 net rating. Hover or tap a row for details.")), facts
 
 
-def section_history(d: RoundData, out: Path) -> str:
+def section_history(d: RoundData) -> str:
     if not d.past:
         return ""
     seasons = d.past + [d.season]
@@ -324,33 +391,38 @@ def section_history(d: RoundData, out: Path) -> str:
     # league profile through this round in every season
     prof = {}
     for s in seasons:
-        ta, tb = P.load("team_advanced", s), P.load("team_boxscores", s)
+        ta, tb = load("team_advanced", s), load("team_boxscores", s)
         sel = lambda x: x[(x["phase"] == d.phase) & (x["round"] <= rn)]  # noqa: E731
         prof[s] = league_profile(sel(tb), sel(ta))
     prof = pd.DataFrame(prof).T
-    chart = chart_league(prof, d.season, rn, out / "league.png")
+    labels = [season_label(s) for s in prof.index]
+    chart = svg.small_multiples([
+        {"title": "Pace", "values": list(prof["pace"]), "fmt": lambda v: f"{v:.1f}"},
+        {"title": "Offensive rating", "values": list(prof["ortg"]), "fmt": lambda v: f"{v:.1f}"},
+        {"title": "3-point attempt rate", "values": list(100 * prof["fg3a_rate"]), "fmt": lambda v: f"{v:.1f}%"},
+        {"title": "eFG%", "values": list(100 * prof["efg_pct"]), "fmt": lambda v: f"{v:.1f}%"},
+    ], labels, current=len(labels) - 1, title=f"League profile through round {rn}")
 
     sizes = []
     for s in d.past:
-        g = P.load("games", s)
+        g = load("games", s)
         g = g[g["phase"] == d.phase]
         sizes.append(f"{season_label(s)} ({g['home_code'].nunique()} teams, {g['round'].max()} rounds)")
-    lines = ["## Compared with past seasons\n",
-             f"Everything here is through round {rn} of the regular season, so the comparison is like for like. "
-             f"Past seasons: {', '.join(sizes)}.\n",
-             f"![League profile through round {rn}]({chart.name})", ""]
-
     cur, past_avg = prof.loc[d.season], prof.loc[d.past].mean()
-    lines.append(
-        f"- Pace {cur.pace:.1f} vs {past_avg.pace:.1f} average in past seasons; offensive rating "
-        f"{cur.ortg:.1f} vs {past_avg.ortg:.1f}; 3-point attempt rate {pct(cur.fg3a_rate)} vs "
-        f"{pct(past_avg.fg3a_rate)}; eFG% {pct(cur.efg_pct)} vs {pct(past_avg.efg_pct)}.")
-    lines.append("")
+    body = [
+        f"<p class='lede'>Everything here is through round {rn} of the regular season, so the comparison is "
+        f"like for like. Past seasons: {', '.join(sizes)}.</p>",
+        _figure(chart, f"Through round {rn}; this season highlighted. Each panel's axis is zoomed to its own "
+                       "range, so read the labels rather than the heights."),
+        ul([f"Pace {cur.pace:.1f} vs {past_avg.pace:.1f} on average in past seasons; offensive rating "
+            f"{cur.ortg:.1f} vs {past_avg.ortg:.1f}; 3-point attempt rate {pct(cur.fg3a_rate)} vs "
+            f"{pct(past_avg.fg3a_rate)}; eFG% {pct(cur.efg_pct)} vs {pct(past_avg.efg_pct)}."]),
+    ]
 
     # what past teams with the same record after this round went on to do
     hist = []
     for s in d.past:
-        st = P.load("standings", s)
+        st = load("standings", s)
         if st.empty or rn not in set(st["round"]):
             continue
         final = st[st["round"] == st["round"].max()].set_index("team_code")["position"]
@@ -365,198 +437,106 @@ def section_history(d: RoundData, out: Path) -> str:
         for w, grp in cur_st.groupby("wins", sort=False):
             pool = hist[(hist["wins"] - w).abs() <= window]
             n = len(pool)
-            rows.append((w, [f"{int(w)}-{rn - int(w)}",
-                             ", ".join(team_label(c, d.names) for c in grp.sort_values("position")["team_code"]),
+            rows.append((w, [f"{int(w)}–{rn - int(w)}",
+                             escape(", ".join(team_label(c, d.names)
+                                              for c in grp.sort_values("position")["team_code"])),
                              n,
                              pct((pool["final_pos"] <= DIRECT_PLAYOFF).mean(), 0) if n else "–",
                              pct((pool["final_pos"] <= PLAY_IN).mean(), 0) if n else "–"]))
         rows = [r for _, r in sorted(rows, key=lambda x: -x[0])]
-        lines += [
-            f"**What past teams with the same record went on to do.** Teams "
-            + ("within one win of each record " if window else "with each record ") +
-            f"after round {rn} in past seasons, and how many finished top {DIRECT_PLAYOFF} (straight to the "
-            f"playoffs) or top {PLAY_IN} (play-in or better). Small samples, so read it as a rough guide.\n",
-            md_table(pd.DataFrame(rows, columns=["Record", "Teams now", "Past teams",
-                                                 f"Finished top {DIRECT_PLAYOFF}", f"Top {PLAY_IN}"]),
-                     "llrrr"), ""]
+        body += [
+            "<h3>What past teams with the same record went on to do</h3>",
+            "<p class='muted'>Teams " + ("within one win of each record " if window else "with each record ")
+            + f"after round {rn} in past seasons, and how many finished top {DIRECT_PLAYOFF} (straight to the "
+            f"playoffs) or top {PLAY_IN} (play-in or better). Small samples, so read it as a rough guide.</p>",
+            html_table(["Record", "Teams now", "Past teams", f"Finished top {DIRECT_PLAYOFF}", f"Top {PLAY_IN}"],
+                       rows, "llrrr"),
+        ]
 
     # leaders at the same point
     rows = []
+    min_games = max(3, rn // 2)
     for s in seasons:
-        st = P.load("standings", s)
+        st = load("standings", s)
         st = st[st["round"] == rn].sort_values("position")
-        pa = P.load("player_advanced", s)
+        pa = load("player_advanced", s)
         pa = pa[(pa["phase"] == d.phase) & (pa["round"] <= rn)]
         tot = player_totals(pa, by=["player_id"])
-        tot = tot[tot["games"] >= max(3, rn // 2)]
+        tot = tot[tot["games"] >= min_games]
         pir = tot.sort_values("pir_pg", ascending=False)
         pts = tot.sort_values("pts_pg", ascending=False)
         if st.empty or pir.empty:
             continue
         lead = st.iloc[0]
-        label = season_label(s) + (" (now)" if s == d.season else "")
-        rows.append([label, f"{team_label(lead.team_code, d.names)} {int(lead.wins)}-{int(lead.losses)}",
-                     f"{player_label(pir.iloc[0].player_name)} {pir.iloc[0].pir_pg:.1f}",
+        label = season_label(s) + (" <span class='muted'>(now)</span>" if s == d.season else "")
+        rows.append([label, escape(f"{team_label(lead.team_code, d.names)} {int(lead.wins)}–{int(lead.losses)}"),
+                     escape(f"{player_label(pir.iloc[0].player_name)} {pir.iloc[0].pir_pg:.1f}"),
                      f"{pir.iloc[4].pir_pg:.1f}" if len(pir) >= 5 else "–",
-                     f"{player_label(pts.iloc[0].player_name)} {pts.iloc[0].pts_pg:.1f}"])
+                     escape(f"{player_label(pts.iloc[0].player_name)} {pts.iloc[0].pts_pg:.1f}")])
     if rows:
-        lines += [f"**Leaders after round {rn}** (players with at least {max(3, rn // 2)} games)\n",
-                  md_table(pd.DataFrame(rows, columns=["Season", "Best record", "PIR per game",
-                                                       "5th-best PIR", "Points per game"]), "lllrl"), ""]
-    return "\n".join(lines)
+        body += [f"<h3>Leaders after round {rn}</h3>",
+                 f"<p class='muted'>Players with at least {min_games} games.</p>",
+                 html_table(["Season", "Best record", "PIR per game", "5th-best PIR", "Points per game"],
+                            rows, "lllrl")]
+    return _section("history", "Compared with past seasons", *body)
 
 
 # --------------------------------------------------------------------------
-# charts
+# page
 # --------------------------------------------------------------------------
-def _plt():
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    plt.rcParams.update({
-        "font.family": "DejaVu Sans", "font.size": 9, "axes.edgecolor": GRID, "axes.labelcolor": INK_2,
-        "xtick.color": INK_2, "ytick.color": INK_2, "axes.titlesize": 11, "axes.titleweight": "bold",
-        "axes.titlecolor": INK, "axes.titlelocation": "left", "axes.spines.top": False,
-        "axes.spines.right": False, "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.6,
-        "figure.facecolor": "white", "axes.facecolor": "white", "savefig.dpi": 200,
-        "legend.frameon": False, "axes.axisbelow": True,
-    })
-    return plt
-
-
-def chart_usage_efficiency(d: RoundData, rnd: pd.DataFrame, highlight: list, path: Path) -> Path:
-    plt = _plt()
-    pts = rnd[(rnd["minutes"] >= SCATTER_MINUTES) & rnd["usg_pct"].notna() & rnd["ts_pct"].notna()]
-    hi = pts[pts["player_id"].isin(highlight)]
-    lo = pts[~pts["player_id"].isin(highlight)]
-    season = d.pa[(d.pa["phase"] == d.phase) & (d.pa["round"] <= d.rnd)]
-    lg_ts = season["pts"].sum() / (2 * (season["fga"].sum() + FT_WEIGHT * season["fta"].sum()))
-
-    fig, ax = plt.subplots(figsize=(8, 5))
-    ax.scatter(lo["usg_pct"], 100 * lo["ts_pct"], s=22, color=CONTEXT, edgecolor="white", linewidth=0.8,
-               label=f"Other players ({SCATTER_MINUTES}+ min)", zorder=2)
-    ax.scatter(hi["usg_pct"], 100 * hi["ts_pct"], s=48, color=HIGHLIGHT, edgecolor="white", linewidth=1.2,
-               label="Top 8 by PIR", zorder=3)
-    for r in hi.itertuples():
-        last = [w for w in player_label(r.player_name).split() if w.upper().rstrip(".") not in SUFFIXES][-1]
-        ax.annotate(f"{last} {int(r.pir)}",
-                    (r.usg_pct, 100 * r.ts_pct), xytext=(5, 4), textcoords="offset points",
-                    fontsize=8, color=INK, zorder=4)
-    ax.axhline(100 * lg_ts, color=INK_2, linewidth=0.8, linestyle="--", zorder=1)
-    ax.text(ax.get_xlim()[1], 100 * lg_ts, f" season avg TS% {100 * lg_ts:.0f}", va="bottom", ha="right",
-            fontsize=8, color=INK_2)
-    ax.set_xlabel("Usage % (share of team possessions used while on court)")
-    ax.set_ylabel("True shooting %")
-    ax.set_title(f"Round {d.rnd}: who carried the load, and how efficiently", pad=12)
-    ax.legend(loc="lower right", fontsize=8)
-    fig.tight_layout()
-    fig.savefig(path)
-    plt.close(fig)
-    return path
-
-
-def chart_form(d: RoundData, f: pd.DataFrame, path: Path) -> Path:
-    plt = _plt()
-    f = f.sort_values("net_rtg_last5")
-    y = np.arange(len(f))
-    fig, ax = plt.subplots(figsize=(8, 0.32 * len(f) + 1.4))
-    for yi, (code, r) in zip(y, f.iterrows()):
-        up = r["net_rtg_last5"] >= r["net_rtg_std"]
-        ax.plot([r["net_rtg_std"], r["net_rtg_last5"]], [yi, yi], color=UP if up else DOWN,
-                linewidth=2, solid_capstyle="round", zorder=2)
-    ax.scatter(f["net_rtg_std"], y, s=36, color=CONTEXT, edgecolor="white", linewidth=1, zorder=3)
-    colors = [UP if a >= b else DOWN for a, b in zip(f["net_rtg_last5"], f["net_rtg_std"])]
-    ax.scatter(f["net_rtg_last5"], y, s=48, color=colors, edgecolor="white", linewidth=1.2, zorder=4)
-    from matplotlib.lines import Line2D
-    dot = dict(marker="o", linestyle="", markeredgecolor="white", markersize=7)
-    ax.legend(handles=[Line2D([], [], color=CONTEXT, label="Season to date", **dot),
-                       Line2D([], [], color=UP, label="Last 5 games, better than season", **dot),
-                       Line2D([], [], color=DOWN, label="Last 5 games, worse than season", **dot)],
-              loc="lower right", fontsize=8)
-    ax.axvline(0, color=INK_2, linewidth=0.8, zorder=1)
-    ax.set_yticks(y, [team_label(c, d.names) for c in f.index])
-    ax.tick_params(axis="y", length=0)
-    ax.grid(axis="y", visible=False)
-    ax.set_xlabel("Net rating (points per 100 possessions, scored minus allowed)")
-    ax.set_title(f"Form after round {d.rnd}: last 5 games vs the season", pad=12)
-    fig.tight_layout()
-    fig.savefig(path)
-    plt.close(fig)
-    return path
-
-
-def chart_league(prof: pd.DataFrame, season: str, rnd: int, path: Path) -> Path:
-    plt = _plt()
-    metrics = [("pace", "Pace (poss / 40 min)", 1, 1), ("ortg", "Offensive rating", 1, 1),
-               ("fg3a_rate", "3-point attempt rate", 100, 1), ("efg_pct", "eFG%", 100, 1)]
-    fig, axes = plt.subplots(1, 4, figsize=(10, 3.2))
-    labels = [season_label(s) for s in prof.index]
-    colors = [HIGHLIGHT if s == season else CONTEXT for s in prof.index]
-    for ax, (col, title, scale, dg) in zip(axes, metrics):
-        vals = prof[col] * scale
-        x = np.arange(len(vals))
-        ax.plot(x, vals, color=CONTEXT, linewidth=1.2, zorder=2)
-        ax.scatter(x, vals, s=[70 if s == season else 44 for s in prof.index], color=colors,
-                   edgecolor="white", linewidth=1.2, zorder=3)
-        lo, hi = vals.min(), vals.max()
-        pad = max((hi - lo) * 0.35, abs(hi) * 0.01)
-        ax.set_ylim(lo - pad, hi + pad)
-        for xi, v in zip(x, vals):
-            ax.annotate(f"{v:.{dg}f}", (xi, v), xytext=(0, 7), textcoords="offset points",
-                        ha="center", fontsize=8, color=INK)
-        ax.set_xticks(x, labels)
-        ax.set_xlim(-0.5, len(x) - 0.5)
-        ax.set_title(title, fontsize=9.5)
-        ax.tick_params(axis="x", labelsize=7.5, length=0)
-        ax.grid(axis="x", visible=False)
-    fig.suptitle(f"League profile through round {rnd}, this season (blue) vs past seasons",
-                 x=0.01, ha="left", fontsize=11, fontweight="bold", color=INK)
-    fig.text(0.01, 0.01, "Each panel's axis is zoomed to its own range; read the labels, not the heights.",
-             fontsize=7.5, color=INK_2)
-    fig.tight_layout(rect=(0, 0.04, 1, 0.95))
-    fig.savefig(path)
-    plt.close(fig)
-    return path
-
-
-# --------------------------------------------------------------------------
-# entry point
-# --------------------------------------------------------------------------
-def round_dir(season: str, rnd: int, phase: str = "RS") -> Path:
-    name = f"round-{rnd:02d}" if phase == "RS" else f"{phase.lower()}-round-{rnd:02d}"
-    return REPORTS_DIR / season / name
-
-
-def build_report(season: str | None = None, rnd: int | None = None, phase: str = "RS",
-                 out_dir: Path | None = None) -> Path:
-    """Write the report for one round and return the path of its README.md."""
-    season = season or (available_seasons() or [None])[-1]
-    if season is None:
-        raise ValueError("no processed data found; run `python -m elstats sync` first")
-    rnd = rnd or latest_complete_round(season, phase)
-    if rnd is None:
-        raise ValueError(f"{season} has no complete {phase} round yet")
+def render_round(season: str, rnd: int, phase: str = "RS", nav: dict | None = None) -> tuple[str, dict]:
+    """HTML for one round page, plus headline facts for the index."""
     d = load_round(season, rnd, phase)
-    out = out_dir or round_dir(season, rnd, phase)
-    out.mkdir(parents=True, exist_ok=True)
-
     dates = d.games["utc_date"]
-    when = (f"{dates.min():%a %d %b}" if dates.min().date() == dates.max().date()
+    when = (f"{dates.min():%a %d %b %Y}" if dates.min().date() == dates.max().date()
             else f"{dates.min():%a %d %b} to {dates.max():%a %d %b %Y}")
-    results, _ = section_results(d)
-    parts = [
-        f"# EuroLeague {season_label(season)}, round {rnd}\n",
-        f"*{d.games.iloc[0]['phase_name']}, {len(d.games)} games, {when}. Generated from the official "
-        "EuroLeague box scores by `python -m elstats report`.*\n",
-        results,
-        section_players(d, out),
-        section_form(d, out) if phase == "RS" else "",
-        section_history(d, out) if phase == "RS" else "",
-        "---\n",
-        "PIR is the EuroLeague's performance index rating. TS% = points / (2 × (FGA + 0.44 × FTA)). "
-        "Usage, ratings and pace are defined in [docs/ADVANCED_STATS.md](../../../docs/ADVANCED_STATS.md).\n",
-    ]
-    path = out / "README.md"
-    path.write_text("\n".join(p for p in parts if p))
-    log.info("wrote %s", path)
-    return path
+    results, f1 = section_results(d)
+    players, f2 = section_players(d)
+    form, f3 = section_form(d) if phase == "RS" else ("", {})
+    history = section_history(d) if phase == "RS" else ""
+    nav = nav or {}
+    links = []
+    if nav.get("prev"):
+        links.append(f'<a href="{nav["prev"]}">← Round {rnd - 1}</a>')
+    links.append('<a href="../index.html">All rounds</a>')
+    if nav.get("next"):
+        links.append(f'<a href="{nav["next"]}">Round {rnd + 1} →</a>')
+    toc = "".join(f'<a href="#{i}">{t}</a>' for i, t in (
+        ("results", "Results"), ("players", "Players"), ("form", "Form"), ("history", "Past seasons"))
+        if (i != "form" or form) and (i != "history" or history))
+    title = f"Round {rnd} · EuroLeague {season_label(season)}"
+    body = f"""
+<header class="page-head">
+  <nav class="crumbs">{' '.join(links)}</nav>
+  <h1>EuroLeague {season_label(season)}, round {rnd}</h1>
+  <p class="meta">{escape(str(d.games.iloc[0]['phase_name']))} · {len(d.games)} games · {when}</p>
+  <nav class="toc">{toc}</nav>
+</header>
+<main>{results}{players}{form}{history}</main>
+<footer>
+  <p>PIR is the EuroLeague's performance index rating. TS% = points ÷ (2 × (FGA + 0.44 × FTA)). Usage,
+  ratings and pace are defined in the repo's <code>docs/ADVANCED_STATS.md</code>. Built from the official
+  EuroLeague box scores by <code>python -m elstats refresh</code>.</p>
+  <nav class="crumbs">{' '.join(links)}</nav>
+</footer>"""
+    facts = {"season": season, "round": rnd, "when": when, **f1, **f2, **f3}
+    return page(title, body, depth=1), facts
+
+
+def page(title: str, body: str, depth: int = 0) -> str:
+    up = "../" * depth
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{escape(title)}</title>
+<link rel="stylesheet" href="{up}assets/site.css">
+<script defer src="{up}assets/site.js"></script>
+</head>
+<body>
+{body}
+<div id="tip" role="tooltip" hidden></div>
+</body>
+</html>
+"""

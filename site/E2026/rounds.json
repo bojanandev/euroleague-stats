@@ -1,0 +1,156 @@
+{
+ "1": {
+  "season": "E2026",
+  "round": 1,
+  "when": "Thu 24 Sep to Fri 25 Sep 2026",
+  "closest": "Dubai 78\u201377 Real Madrid",
+  "biggest": "Panathinaikos 91\u201372 Paris",
+  "home_w": 6,
+  "n": 10,
+  "top": "Carlik Jones 33 PIR",
+  "leader": "Panathinaikos 1\u20130"
+ },
+ "2": {
+  "season": "E2026",
+  "round": 2,
+  "when": "Tue 29 Sep to Wed 30 Sep 2026",
+  "closest": "Hapoel Tel Aviv 81\u201380 Crvena Zvezda",
+  "biggest": "Fenerbahce 100\u201376 Bayern",
+  "home_w": 6,
+  "n": 10,
+  "top": "Elijah Bryant 31 PIR",
+  "leader": "Panathinaikos 2\u20130"
+ },
+ "3": {
+  "season": "E2026",
+  "round": 3,
+  "when": "Thu 01 Oct to Fri 02 Oct 2026",
+  "closest": "Virtus Bologna 96\u201394 Olympiacos",
+  "biggest": "Panathinaikos 90\u201367 Maccabi Tel Aviv",
+  "home_w": 7,
+  "n": 10,
+  "top": "Theo Maledon 40 PIR",
+  "leader": "Panathinaikos 3\u20130"
+ },
+ "4": {
+  "season": "E2026",
+  "round": 4,
+  "when": "Wed 07 Oct to Fri 09 Oct 2026",
+  "closest": "ASVEL 98\u201396 Paris",
+  "biggest": "Olympiacos 89\u201366 Anadolu Efes",
+  "home_w": 5,
+  "n": 10,
+  "top": "Moses Wright 32 PIR",
+  "leader": "Panathinaikos 4\u20130"
+ },
+ "5": {
+  "season": "E2026",
+  "round": 5,
+  "when": "Tue 13 Oct to Wed 14 Oct 2026",
+  "closest": "Crvena Zvezda 84\u201382 ASVEL",
+  "biggest": "Fenerbahce 99\u201380 Zalgiris",
+  "home_w": 3,
+  "n": 10,
+  "top": "Jean Montero 35 PIR",
+  "leader": "Panathinaikos 5\u20130"
+ },
+ "6": {
+  "season": "E2026",
+  "round": 6,
+  "when": "Thu 15 Oct to Fri 16 Oct 2026",
+  "closest": "Maccabi Tel Aviv 91\u201388 Valencia",
+  "biggest": "Real Madrid 111\u201392 ASVEL",
+  "home_w": 5,
+  "n": 10,
+  "top": "Sasha Vezenkov 38 PIR",
+  "leader": "Panathinaikos 5\u20131"
+ },
+ "7": {
+  "season": "E2026",
+  "round": 7,
+  "when": "Wed 21 Oct to Fri 23 Oct 2026",
+  "closest": "Partizan 85\u201382 Crvena Zvezda",
+  "biggest": "Zalgiris 105\u201385 ASVEL",
+  "home_w": 5,
+  "n": 10,
+  "top": "TJ Shorts 34 PIR",
+  "leader": "Panathinaikos 6\u20131"
+ },
+ "8": {
+  "season": "E2026",
+  "round": 8,
+  "when": "Tue 27 Oct to Wed 28 Oct 2026",
+  "closest": "Barcelona 88\u201384 Bayern",
+  "biggest": "Hapoel Tel Aviv 118\u201388 Anadolu Efes",
+  "home_w": 5,
+  "n": 10,
+  "top": "Antonio Blakeney 35 PIR",
+  "leader": "Panathinaikos 7\u20131"
+ },
+ "9": {
+  "season": "E2026",
+  "round": 9,
+  "when": "Thu 29 Oct to Fri 30 Oct 2026",
+  "closest": "Besiktas 103\u2013101 Virtus Bologna",
+  "biggest": "Crvena Zvezda 103\u201373 Bayern",
+  "home_w": 8,
+  "n": 10,
+  "top": "Lonnie Walker IV 36 PIR",
+  "leader": "Panathinaikos 7\u20132"
+ },
+ "10": {
+  "season": "E2026",
+  "round": 10,
+  "when": "Wed 04 Nov to Fri 06 Nov 2026",
+  "closest": "Panathinaikos 115\u2013112 Real Madrid",
+  "biggest": "Partizan 88\u201367 Maccabi Tel Aviv",
+  "home_w": 2,
+  "n": 10,
+  "top": "Nadir Hifi 39 PIR",
+  "leader": "Panathinaikos 8\u20132"
+ },
+ "11": {
+  "season": "E2026",
+  "round": 11,
+  "when": "Wed 11 Nov to Fri 13 Nov 2026",
+  "closest": "Paris 111\u2013109 Fenerbahce",
+  "biggest": "Olympiacos 101\u201372 Dubai",
+  "home_w": 7,
+  "n": 10,
+  "top": "Jonas Valanciunas 36 PIR",
+  "leader": "Valencia 8\u20133"
+ },
+ "12": {
+  "season": "E2026",
+  "round": 12,
+  "when": "Tue 17 Nov to Wed 18 Nov 2026",
+  "closest": "Olympiacos 97\u201395 Maccabi Tel Aviv",
+  "biggest": "Fenerbahce 115\u201381 ASVEL",
+  "home_w": 6,
+  "n": 10,
+  "top": "Sasha Vezenkov 41 PIR",
+  "leader": "Valencia 9\u20133"
+ },
+ "13": {
+  "season": "E2026",
+  "round": 13,
+  "when": "Thu 19 Nov to Fri 20 Nov 2026",
+  "closest": "Paris 97\u201396 Hapoel Tel Aviv",
+  "biggest": "Anadolu Efes 107\u201381 ASVEL",
+  "home_w": 7,
+  "n": 10,
+  "top": "Moses Wright 36 PIR",
+  "leader": "Valencia 10\u20133"
+ },
+ "14": {
+  "season": "E2026",
+  "round": 14,
+  "when": "Tue 24 Nov to Wed 25 Nov 2026",
+  "closest": "Panathinaikos 86\u201383 Valencia",
+  "biggest": "Olympiacos 104\u201379 Hapoel Tel Aviv",
+  "home_w": 3,
+  "n": 10,
+  "top": "Moses Wright 35 PIR",
+  "leader": "Olympiacos 11\u20133"
+ }
+}
