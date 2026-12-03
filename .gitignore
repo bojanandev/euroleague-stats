@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+# raw API cache: large and re-downloadable; processed tables are committed
+data/raw/
