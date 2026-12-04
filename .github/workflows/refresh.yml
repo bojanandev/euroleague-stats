@@ -1,11 +1,11 @@
 # Daily gameday refresh: fetches new games for the current season, rebuilds the
 # tables and site pages, commits them to main and publishes the site.
-# Runs every morning so evening games (they end around 23:00 CET) show up by breakfast.
+# Runs at midnight Berlin time, about an hour after the last evening games end.
 name: Daily data refresh
 
 on:
   schedule:
-    - cron: "0 5 * * *"   # 05:00 UTC = 06:00 Berlin in winter, 07:00 in summer
+    - cron: "0 23 * * *"  # 23:00 UTC = midnight Berlin in winter (01:00 in summer time)
   workflow_dispatch:
 
 permissions:
