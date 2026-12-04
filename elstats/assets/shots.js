@@ -439,10 +439,7 @@
   }
   seg('view'); seg('side');
   syncPlayer();
-  const det = $('filters');
-  try { if (localStorage.getItem('el-shot-filters') === 'open') det.open = true; } catch (e) { /* storage unavailable */ }
-  det.addEventListener('toggle', function () {
-    try { localStorage.setItem('el-shot-filters', det.open ? 'open' : 'closed'); } catch (e) { /* ignore */ }
-  });
+  // the Filters section always starts collapsed; drop the open/closed state older versions remembered
+  try { localStorage.removeItem('el-shot-filters'); } catch (e) { /* storage unavailable */ }
   render();
 })();

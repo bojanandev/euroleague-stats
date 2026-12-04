@@ -470,10 +470,7 @@
     chips.appendChild(l);
   });
 
-  const det = $('filters');
-  try { if (localStorage.getItem('el-team-filters') === 'open') det.open = true; } catch (e) { /* storage unavailable */ }
-  det.addEventListener('toggle', function () {
-    try { localStorage.setItem('el-team-filters', det.open ? 'open' : 'closed'); } catch (e) { /* ignore */ }
-  });
+  // the Filters section always starts collapsed; drop the open/closed state older versions remembered
+  try { localStorage.removeItem('el-team-filters'); } catch (e) { /* storage unavailable */ }
   render();
 })();
