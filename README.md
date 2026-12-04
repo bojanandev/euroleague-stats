@@ -54,6 +54,10 @@ game's box score, play-by-play and shots never change, so they are downloaded on
 re-reads the schedule, fetches only newly played games, refreshes standings for any round that
 was incomplete, then rebuilds the season's tables, advanced stats included.
 
+A scheduled workflow (`.github/workflows/refresh.yml`) runs `refresh` every day at 05:00 UTC,
+commits any new data and pages to `main` and publishes the site. Start it by hand from the
+Actions tab ("Daily data refresh" > Run workflow) after a late game.
+
 `refresh` does that for the current season and prints what changed:
 
 ```
