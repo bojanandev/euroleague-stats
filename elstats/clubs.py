@@ -25,6 +25,21 @@ from . import standings as ST
 from .teams import team_game_rows
 
 
+def crests(season: str) -> dict[str, str]:
+    """Club code -> crest image URL, from data/processed/<season>/crests.json ({} if not fetched yet)."""
+    from .pipeline import processed_dir
+    from .client import read_json
+    path = processed_dir(season) / "crests.json"
+    return read_json(path) if path.exists() else {}
+
+
+def _logo(url: str | None) -> str:
+    if not url:
+        return '<span class="tcard-logo"></span>'
+    return (f'<img class="tcard-logo" src="{escape(url)}" alt="" width="28" height="28" loading="lazy"'
+            ' onerror="this.style.visibility=\'hidden\'">')
+
+
 def club_file(code: str, tab: str = "players") -> str:
     return f"team-{code}.html" if tab == "players" else f"team-{code}-{tab}.html"
 
@@ -101,6 +116,7 @@ def _ranks(t: dict, n: int) -> str:
 
 def render_clubs(season: str, seasons: list[str]) -> str:
     teams = club_table(season)
+    logos = crests(season)
     n = len(teams)
     cards = []
     for t in teams:
@@ -109,7 +125,7 @@ def render_clubs(season: str, seasons: list[str]) -> str:
         cards.append(
             f'<a class="card tcard" href="{club_file(t["code"])}">'
             f'<div class="tcard-head"><span class="pos {_zone(pos)}">{pos or "–"}</span>'
-            f'<span class="card-title">{escape(t["short"])}</span><span class="tcard-rec">{rec}</span></div>'
+            f'{_logo(logos.get(t["code"]))}<span class="card-title">{escape(t["short"])}</span><span class="tcard-rec">{rec}</span></div>'
             f'{_ranks(t, n)}<div class="tcard-foot">{_form(t.get("form"))}</div></a>')
     opts = "".join(f'<option value="../{s}/clubs.html"{" selected" if s == season else ""}>'
                    f'{R.season_label(s)}</option>' for s in sorted(seasons, reverse=True))

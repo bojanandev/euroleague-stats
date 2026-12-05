@@ -217,9 +217,12 @@ svg.race .name.strong { fill: var(--ink); font-weight: 600; }
 svg.chart .halo { paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
 
 .team-cards { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); margin-top: 12px; }
-.tcard-head { display: flex; align-items: baseline; gap: 8px; }
+.tcard-head { display: flex; align-items: center; gap: 6px; }
+.tcard-logo { width: 28px; height: 28px; object-fit: contain; flex: none; border-radius: 6px; }
+:root[data-theme="dark"] img.tcard-logo { background: #f6f6f4; padding: 2px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) img.tcard-logo { background: #f6f6f4; padding: 2px; } }
 .tcard-head .card-title { flex: 1; }
-.tcard-rec { font-variant-numeric: tabular-nums; font-weight: 600; }
+.tcard-rec { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 .tcard-foot { margin-top: 8px; min-height: 1.2em; }
 .ranks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
 .page-head .ranks { max-width: 420px; margin: 12px 0; }
