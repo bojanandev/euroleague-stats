@@ -261,6 +261,10 @@ main[data-team] > section:first-child > h2:first-child { border-top: 0; margin-t
 .ptable tbody th { text-transform: none; font-size: 0.8rem; }
 .ptable td.num { text-align: left; }
 
+svg.chart .tr-bar { fill: var(--accent); opacity: 0.8; } svg.chart .tr-bar.recon { opacity: 0.35; }
+svg.chart .mark:hover .tr-bar, svg.chart .mark:focus .tr-bar { opacity: 1; }
+svg.chart .tr-run { fill: none; stroke: var(--ink); stroke-width: 2; }
+
 @media (max-width: 600px) {
   body { font-size: 14px; }
   h1 { font-size: 1.4rem; }
