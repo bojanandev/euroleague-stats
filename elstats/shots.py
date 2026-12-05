@@ -54,6 +54,7 @@ def shot_data(season: str) -> dict:
         "season": season, "label": R.season_label(season), "cols": cols,
         "teams": [[t, R.team_label(t, names)] for t in teams],
         "players": [R.player_label(n) for n in players.values],
+        "ids": list(players.index),
         "phases": [[p, PHASES[p]] for p in phases],
         "last": f"{pd.Timestamp(played['utc_date'].max()):%Y-%m-%d}" if len(played) else "",
     }
