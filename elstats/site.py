@@ -12,6 +12,7 @@
     site/<season>/team-<CODE>[-shots].html   one team's player stats and shot chart tabs (see clubs.py)
     site/<season>/data/*.js            player and shot rows shared by the team pages
     site/<season>/predictions.html     the next round: win chances, key matchups (see predictions.py)
+    site/<season>/tracker.html         how the published predictions did, round by round (see tracker.py)
     site/assets/site.css, site.js      shared styling, tooltips and table sorting
     site/assets/{standings,players,teams,shots}.js   the season pages' tables and charts
 
@@ -33,6 +34,7 @@ from . import predictions as PR
 from . import shots as SH
 from . import standings as ST
 from . import teams as T
+from . import tracker as TR
 
 log = logging.getLogger("elstats")
 
@@ -90,8 +92,9 @@ def build_season_pages(seasons: list[str] | None = None, site_dir: Path | None =
             written.append(out)
             log.info("wrote %s", out)
         written += CL.build(season, on_disk, site_dir)
-        if season == on_disk[-1]:  # the next round's predictions, latest season only
-            for name, render in (("predictions.html", PR.render_predictions),):
+        if season == on_disk[-1]:  # the next round's predictions and their track record, latest season only
+            TR.record(season)
+            for name, render in (("predictions.html", PR.render_predictions), ("tracker.html", TR.render_tracker)):
                 out = site_dir / season / name
                 html = render(season, on_disk)
                 if html is None:
@@ -420,6 +423,9 @@ main[data-team] > section:first-child > h2:first-child { border-top: 0; margin-t
 .ptable tbody th { text-transform: none; font-size: 0.8rem; }
 .ptable td.num { text-align: left; }
 
+svg.chart .tr-bar { fill: var(--accent); opacity: 0.8; } svg.chart .tr-bar.recon { opacity: 0.35; }
+svg.chart .mark:hover .tr-bar, svg.chart .mark:focus .tr-bar { opacity: 1; }
+svg.chart .tr-run { fill: none; stroke: var(--ink); stroke-width: 2; }
 .plink { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
 .plink:hover { text-decoration: underline; }
 svg.chart .plink-svg { cursor: pointer; }
