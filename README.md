@@ -22,6 +22,7 @@ the three before it.
 | `player_advanced` | per player per game: usage, TS%, eFG%, assist/rebound/steal/block rates |
 | `team_form` | per team per game: season-to-date and last-5-games ratings |
 | `player_season` | per player: totals, per-game averages and advanced rates for the regular season and postseason |
+| `people` | per player: position, height, birth date, nationality, latest club |
 
 Column definitions: [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md) for the base tables and
 [docs/ADVANCED_STATS.md](docs/ADVANCED_STATS.md) for the advanced ones, with formulas.

@@ -151,7 +151,7 @@ def write_assets(site_dir: Path) -> None:
     a.mkdir(parents=True, exist_ok=True)
     (a / "site.css").write_text(CSS)
     (a / "site.js").write_text(JS)
-    for js in ("teams.js", "standings.js", "players.js", "shots.js", "lineups.js"):
+    for js in ("teams.js", "standings.js", "players.js", "shots.js", "playercard.js", "lineups.js"):
         (a / js).write_text((Path(__file__).parent / "assets" / js).read_text())
     (site_dir / ".nojekyll").write_text("")
 
@@ -419,6 +419,45 @@ main[data-team] > section:first-child > h2:first-child { border-top: 0; margin-t
 .ptable { font-size: 0.84rem; } .ptable th, .ptable td { padding: 5px 6px; white-space: normal; }
 .ptable tbody th { text-transform: none; font-size: 0.8rem; }
 .ptable td.num { text-align: left; }
+
+.plink { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+.plink:hover { text-decoration: underline; }
+svg.chart .plink-svg { cursor: pointer; }
+dialog.pc { width: min(980px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 0; border: 1px solid var(--line);
+  border-radius: 14px; background: var(--bg); color: var(--ink); box-shadow: 0 10px 40px rgba(0,0,0,0.35); }
+dialog.pc::backdrop { background: rgba(0,0,0,0.45); }
+.pc-card { padding: 16px 20px 20px; }
+.pc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.pc-name { margin: 0; padding: 0; border: 0; font-size: 1.5rem; }
+.pc-close { font: inherit; font-size: 1.6rem; line-height: 1; background: none; border: 0; color: var(--ink-2); cursor: pointer;
+  padding: 2px 8px; border-radius: 8px; }
+.pc-close:hover { color: var(--ink); background: var(--surface); }
+.pc-tiles { grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); }
+.pc-tiles .tile-value { font-size: 1.3rem; }
+.pc-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+@media (max-width: 760px) { .pc-grid { grid-template-columns: 1fr; } }
+.pc-sec h3 { margin: 16px 0 8px; }
+.pc-sec-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pc-sec-head h3 { margin: 16px 0 8px; }
+.pc-ranks { display: grid; gap: 4px; }
+.pc-rank { display: grid; grid-template-columns: 7.5em 1fr 2.2em 3.4em; align-items: center; gap: 8px; font-size: 0.86rem; }
+.pc-rank-num { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.pc-rank-val { text-align: right; font-variant-numeric: tabular-nums; }
+.pc-bar { height: 10px; background: var(--surface); border-radius: 5px; overflow: hidden; }
+.pc-bar span { display: block; height: 100%; background: var(--base); border-radius: 5px; }
+.pc-bar span.good { background: var(--up); } .pc-bar span.bad { background: var(--down); }
+.pc-note { font-size: 0.8rem; }
+.pc-court svg.court { max-width: 460px; }
+svg.chart .pc-gbar.w { fill: var(--up); opacity: 0.75; } svg.chart .pc-gbar.l { fill: var(--down); opacity: 0.75; }
+svg.chart .pc-roll { fill: none; stroke: var(--ink); stroke-width: 2; }
+svg.chart .mark:hover .pc-gbar, svg.chart .mark:focus .pc-gbar { opacity: 1; }
+@media (max-width: 600px) {
+  .pc-card { padding: 12px 12px 16px; }
+  .pc-tiles { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .pc-tiles .tile { padding: 6px 8px; } .pc-tiles .tile-value { font-size: 1.05rem; }
+  .pc-tiles .tile-label { font-size: 0.66rem; } .pc-tiles .tile-sub { display: none; }
+}
+.pc-log { font-size: 0.84rem; } .pc-log th, .pc-log td { padding: 4px 7px; }
 
 @media (max-width: 600px) {
   body { font-size: 14px; }

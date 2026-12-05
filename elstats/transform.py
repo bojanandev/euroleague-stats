@@ -349,3 +349,39 @@ def standings_table(raw: dict, season: str, round_number: int) -> pd.DataFrame:
             }
         )
     return pd.DataFrame(rows)
+
+
+# --------------------------------------------------------------------------
+# Rosters (players' position, height, age)
+# --------------------------------------------------------------------------
+def people_table(raw: dict, season: str) -> pd.DataFrame:
+    """One row per player registered this season (latest club spell wins), keyed like the box scores."""
+    rows = []
+    for e in (raw or {}).get("data", raw if isinstance(raw, list) else []):
+        if e.get("type") != "J":
+            continue
+        p = e.get("person") or {}
+        code = _s(p.get("code"))
+        if not code:
+            continue
+        birth = p.get("birthDate")
+        rows.append({
+            "season": season,
+            "player_id": f"P{code}",
+            "player_name": p.get("name"),
+            "position": e.get("positionName") or None,
+            "height_cm": int(p["height"]) if p.get("height") else None,
+            "birth_date": pd.Timestamp(birth).date() if birth else None,
+            "country": (p.get("country") or {}).get("name"),
+            "club_code": (e.get("club") or {}).get("code"),
+            "dorsal": _none_if_blank(e.get("dorsal")),
+            "active": bool(e.get("active")),
+            "start_date": e.get("startDate"),
+        })
+    cols = ["season", "player_id", "player_name", "position", "height_cm", "birth_date", "country",
+            "club_code", "dorsal", "active"]
+    if not rows:
+        return pd.DataFrame(columns=cols)
+    df = pd.DataFrame(rows).sort_values(["player_id", "active", "start_date"])
+    df = df.drop_duplicates("player_id", keep="last")
+    return df[cols].reset_index(drop=True)
