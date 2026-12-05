@@ -347,6 +347,20 @@ svg.chart .bar.flat { stroke: var(--base); }
   border-bottom: 2px solid transparent; white-space: nowrap; }
 .tabs a:hover { color: var(--ink); }
 .tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+.theme-switch { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 6px 0;
+  background: none; border: 0; color: var(--ink-2); font: inherit; font-size: 0.9rem; cursor: pointer; }
+.theme-switch:hover { color: var(--ink); }
+.theme-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.theme-track { position: relative; width: 34px; height: 20px; border-radius: 999px; background: var(--line);
+  transition: background 0.15s; }
+.theme-knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--bg); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); transition: transform 0.15s; }
+.theme-switch[aria-checked="true"] .theme-track { background: var(--accent); }
+.theme-switch[aria-checked="true"] .theme-knob { transform: translateX(14px); }
+@media (prefers-reduced-motion: reduce) { .theme-track, .theme-knob { transition: none; } }
+@media (max-width: 900px) {  /* keep the switch beside the site name when the tabs wrap */
+  .site-name { flex: 1 0 auto; } .theme-switch { order: 1; } .tabs { order: 2; flex-basis: 100%; }
+}
 .crumbs a[aria-current] { color: var(--ink); text-decoration: none; font-weight: 600; }
 .sw.zone-po { background: var(--zone-po); border-radius: 2px; } .sw.zone-pi { background: var(--zone-pi); border-radius: 2px; }
 svg.race .band.po { fill: var(--zone-po); opacity: 0.08; } svg.race .band.pi { fill: var(--zone-pi); opacity: 0.12; }
@@ -414,8 +428,27 @@ main[data-team] > section:first-child > h2:first-child { border-top: 0; margin-t
 """
 
 JS = """\
-// Tooltips for chart marks (hover, keyboard focus, tap) and click-to-sort tables.
+// Tooltips for chart marks (hover, keyboard focus, tap), click-to-sort tables and the light / dark switch.
 (function () {
+  const root = document.documentElement;
+  const dark = window.matchMedia('(prefers-color-scheme: dark)');
+  function isDark() {
+    const t = root.getAttribute('data-theme');
+    return t ? t === 'dark' : dark.matches;
+  }
+  const switches = document.querySelectorAll('.theme-switch');
+  function sync() { switches.forEach(function (b) { b.setAttribute('aria-checked', isDark() ? 'true' : 'false'); }); }
+  switches.forEach(function (b) {
+    b.addEventListener('click', function () {
+      const next = isDark() ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      try { localStorage.setItem('elstats-theme', next); } catch (e) {}
+      sync();
+    });
+  });
+  if (dark.addEventListener) dark.addEventListener('change', sync);
+  sync();
+
   const tip = document.getElementById('tip');
   function show(el, x, y) {
     tip.textContent = el.getAttribute('data-tip');
