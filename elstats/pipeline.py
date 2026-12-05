@@ -4,7 +4,8 @@ Layout on disk (``DATA_DIR`` defaults to ``./data``)::
 
     data/raw/<season>/games.json                    schedule & results (always re-fetched)
     data/raw/<season>/people.json                   club rosters with positions (always re-fetched)
-    data/processed/<season>/crests.json             club code -> crest (logo) image URL
+    data/processed/<season>/crests.json             club code -> crest (logo) image URL, for light backgrounds
+    data/processed/<season>/crests-dark.json        club code -> crest for dark backgrounds (only clubs that have one)
     data/raw/<season>/standings/<round>.json        standings after each regular-season round
     data/raw/<season>/{boxscore,pbp,shots}/<game_code>.json
     data/processed/<season>/<table>.parquet         clean tables, one file per season
@@ -254,14 +255,23 @@ def played_codes(season: str) -> set[int]:
 
 
 def update_crests(client: Client, season: str) -> dict[str, str]:
-    """Fetch the season's club crests and write data/processed/<season>/crests.json (code -> image URL)."""
+    """Fetch the season's club crests and write data/processed/<season>/crests.json (code -> image URL for
+    light backgrounds) and crests-dark.json (code -> image URL for dark backgrounds, where the club has one)."""
     raw = client.clubs(season)
     clubs = raw.get("data", raw) if isinstance(raw, dict) else raw
-    crests = {c["code"]: c["images"]["crest"] for c in clubs if (c.get("images") or {}).get("crest")}
+    crests, dark = {}, {}
+    for c in clubs:
+        img = c.get("images") or {}
+        light = img.get("onLightCrest") or img.get("crest")
+        if light:
+            crests[c["code"]] = light
+        if img.get("onDarkCrest") and img["onDarkCrest"] != light:
+            dark[c["code"]] = img["onDarkCrest"]
     if crests:
         out = processed_dir(season)
         out.mkdir(parents=True, exist_ok=True)
         write_json(out / "crests.json", dict(sorted(crests.items())))
+        write_json(out / "crests-dark.json", dict(sorted(dark.items())))
     return crests
 
 

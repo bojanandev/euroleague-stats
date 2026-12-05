@@ -27,19 +27,32 @@ from . import standings as ST
 from .teams import team_game_rows
 
 
-def crests(season: str) -> dict[str, str]:
-    """Club code -> crest image URL, from data/processed/<season>/crests.json ({} if not fetched yet)."""
+def crests(season: str, dark: bool = False) -> dict[str, str]:
+    """Club code -> crest image URL for light backgrounds (data/processed/<season>/crests.json), or with
+    ``dark`` the crests made for dark backgrounds (crests-dark.json, only clubs that have one). {} if not fetched."""
     from .pipeline import processed_dir
     from .client import read_json
-    path = processed_dir(season) / "crests.json"
+    path = processed_dir(season) / ("crests-dark.json" if dark else "crests.json")
     return read_json(path) if path.exists() else {}
 
 
-def _logo(url: str | None) -> str:
-    if not url:
-        return '<span class="tcard-logo"></span>'
-    return (f'<img class="tcard-logo" src="{escape(url)}" alt="" width="28" height="28" loading="lazy"'
-            ' onerror="this.style.visibility=\'hidden\'">')
+def logos(season: str) -> dict[str, list]:
+    """Club code -> [light crest URL, dark crest URL or None]: what the standings page needs for both themes."""
+    light, dark = crests(season), crests(season, dark=True)
+    return {c: [u, dark.get(c)] for c, u in light.items()}
+
+
+def logo_html(light: str | None, dark: str | None = None, cls: str = "tcard-logo", size: int = 28) -> str:
+    """The club crest. With a dark-background version, both are written and the theme shows one (see site.css);
+    without one, the light crest sits on a light tile in dark mode so dark logos stay visible."""
+    if not light:
+        return f'<span class="crest {cls}"></span>'
+    def img(url: str, extra: str) -> str:
+        return (f'<img class="crest {cls}{extra}" src="{escape(url)}" alt="" width="{size}" height="{size}"'
+                ' loading="lazy" onerror="this.style.visibility=\'hidden\'">')
+    if not dark:
+        return img(light, "")
+    return img(light, " crest-light") + img(dark, " crest-dark")
 
 
 def club_file(code: str, tab: str = "players") -> str:
@@ -120,7 +133,7 @@ def team_cards(season: str, prefix: str = "") -> str:
     """The Teams view of the standings page: every team as a card, in standings order, linking to its page.
     ``prefix`` is the path from the page to the season folder ("" on site/<season>/, "<season>/" on the home page)."""
     teams = club_table(season)
-    logos = crests(season)
+    crest = logos(season)
     n = len(teams)
     cards = []
     for t in teams:
@@ -129,7 +142,7 @@ def team_cards(season: str, prefix: str = "") -> str:
         cards.append(
             f'<a class="card tcard" href="{prefix}{club_file(t["code"])}">'
             f'<div class="tcard-head"><span class="pos {_zone(pos)}">{pos or "–"}</span>'
-            f'{_logo(logos.get(t["code"]))}<span class="card-title">{escape(t["short"])}</span><span class="tcard-rec">{rec}</span></div>'
+            f'{logo_html(*crest.get(t["code"], [None, None]))}<span class="card-title">{escape(t["short"])}</span><span class="tcard-rec">{rec}</span></div>'
             f'{_ranks(t, n)}<div class="tcard-foot">{_form(t.get("form"))}</div></a>')
     return f"""<div class="legend"><span><i class="sw zone-po"></i>Playoffs (1–{R.DIRECT_PLAYOFF})</span>
   <span><i class="sw zone-pi"></i>Play-in ({R.DIRECT_PLAYOFF + 1}–{R.PLAY_IN})</span>

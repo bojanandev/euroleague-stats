@@ -37,12 +37,15 @@ def standings_data(season: str) -> dict:
             ahead.append([int(g.round), g.home_code, g.away_code, f"{pd.Timestamp(g.utc_date):%Y-%m-%d}"])
     names = dict(zip(games["home_code"], games["home_name"])) | dict(zip(games["away_code"], games["away_name"]))
     teams = sorted(set(st["team_code"]))
+    from .clubs import logos  # clubs imports this module
+    crest = logos(season)
     return {
         "season": season, "label": R.season_label(season),
         "table": table, "games": played, "ahead": ahead,
         "rounds": int(rs["round"].max()) if not rs.empty else 0,
         "zones": [R.DIRECT_PLAYOFF, R.PLAY_IN],
-        "teams": {c: {"short": R.team_label(c, names), "name": names.get(c, c)} for c in teams},
+        "teams": {c: {"short": R.team_label(c, names), "name": names.get(c, c),
+                   "logo": crest.get(c, [None, None])} for c in teams},
     }
 
 

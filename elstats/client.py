@@ -3,6 +3,7 @@
 Two hosts are used:
   * api-live.euroleague.net  - v2 schedule/results, v3 standings, season list
   * live.euroleague.net      - legacy "live" feeds: box score, play-by-play, shots
+  * feeds.incrowdsports.com  - the same v2 data as api-live, plus light/dark crest variants for clubs
 
 Every response is cached as raw JSON under ``data/raw`` so that re-runs only
 download what is new (see ``elstats.pipeline``).
@@ -22,6 +23,7 @@ from urllib3.util.retry import Retry
 API_V2 = "https://api-live.euroleague.net/v2"
 API_V3 = "https://api-live.euroleague.net/v3"
 LIVE = "https://live.euroleague.net/api"
+FEEDS_V2 = "https://feeds.incrowdsports.com/provider/euroleague-feeds/v2"
 
 COMPETITION = "E"  # EuroLeague (U = EuroCup)
 
@@ -85,8 +87,13 @@ class Client:
         )
 
     def clubs(self, season: str) -> dict:
-        """The season's clubs, with names and crest image URLs (images.crest)."""
-        return self.get_json(f"{API_V2}/competitions/{COMPETITION}/seasons/{season}/clubs")
+        """The season's clubs, with names and crest image URLs: images.crest, and on the feeds host also
+        images.onLightCrest / images.onDarkCrest (null when the club has no separate version)."""
+        path = f"/competitions/{COMPETITION}/seasons/{season}/clubs"
+        try:
+            return self.get_json(FEEDS_V2 + path)
+        except Exception:  # feeds host unreachable: plain crests only
+            return self.get_json(API_V2 + path)
 
     def people(self, season: str) -> dict:
         """Everyone registered with a club this season: players (type J) with position, height, birth date."""
