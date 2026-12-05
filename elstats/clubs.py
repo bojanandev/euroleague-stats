@@ -170,10 +170,11 @@ def render_team(season: str, code: str, tab: str, teams: list[dict], seasons_wit
         main, script, title = PL.main_html(opts, code), "players", "player stats"
     else:
         main, script, title = SH.main_html(opts, code), "shots", "shot chart"
+    extra = '\n<script defer src="../assets/playercard.js"></script>' if tab == "players" else ""
     body = f"""{head}
 {main}
 <script defer src="data/{script}.js"></script>
-<script defer src="../assets/{script}.js"></script>"""
+<script defer src="../assets/{script}.js"></script>{extra}"""
     return R.page(f"{t['short']} {title} · EuroLeague {R.season_label(season)}", body, depth=1)
 
 

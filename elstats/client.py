@@ -84,6 +84,17 @@ class Client:
             f"{API_V3}/competitions/{COMPETITION}/seasons/{season}/rounds/{round_number}/basicstandings"
         )
 
+    def people(self, season: str) -> dict:
+        """Everyone registered with a club this season: players (type J) with position, height, birth date."""
+        url = f"{API_V2}/competitions/{COMPETITION}/seasons/{season}/people"
+        out = self.get_json(url, params={"personType": "J"})
+        while len(out["data"]) < out.get("total", 0):  # served in pages
+            more = self.get_json(url, params={"personType": "J", "offset": len(out["data"])})["data"]
+            if not more:
+                break
+            out["data"] += more
+        return out
+
     # --- game-level -------------------------------------------------------
     def game_feed(self, feed: str, season: str, game_code: int) -> Any:
         return self.get_json(
