@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Baskonia player stats · EuroLeague 2023-24</title>
 <script>try{var t=localStorage.getItem('elstats-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
-<link rel="stylesheet" href="../assets/site.css?v=b62198781f">
-<script defer src="../assets/site.js?v=b62198781f"></script>
+<link rel="stylesheet" href="../assets/site.css?v=94c795bc18">
+<script defer src="../assets/site.js?v=94c795bc18"></script>
 </head>
 <body>
 
@@ -44,6 +44,8 @@
       <button type="button" data-view="shooting" aria-pressed="false">Shooting</button>
       <button type="button" data-view="advanced" aria-pressed="false">Advanced</button>
       <button type="button" data-view="clutch" aria-pressed="false" title="Last 5 minutes of the 4th quarter and overtime, score within 5">Clutch</button>
+      <button type="button" data-view="creation" aria-pressed="false" title="Assisted and unassisted makes: who creates his own shot">Creation</button>
+      <button type="button" data-view="onoff" aria-pressed="false" title="His team's net rating with him on the court and on the bench">On/off</button>
       <button type="button" data-view="value" aria-pressed="false" title="Win shares: how many wins he produced">Value</button>
     </div>
     <div class="seg" role="group" aria-label="Units" id="unit-seg">
@@ -83,14 +85,17 @@
   on court: (FGA + 0.44 × FTA + TOV) ÷ the team's total while he played. TS% = PTS ÷ (2 × (FGA + 0.44 × FTA)).
   eFG% = (FGM + 0.5 × 3PM) ÷ FGA. FT rate = FTA per 100 FGA. Clutch time is the last 5 minutes of the 4th quarter
   and all of overtime while the score is within 5 points; clutch minutes and plus-minus come from who was on the court in the
-  play-by-play. Win shares (WS) estimate the wins a player produced, offense (OWS) plus defense (DWS),
+  play-by-play. A make is assisted when the play-by-play logs a teammate's assist on it, unassisted otherwise
+  (assists on shooting fouls leave the make count alone). On/off: the team's points scored and allowed per 100 possessions with him on the court
+  (ON) and on the bench (OFF) in the games he played, from the lineups built from the play-by-play; SWING = ON NET −
+  OFF NET. Win shares (WS) estimate the wins a player produced, offense (OWS) plus defense (DWS),
   following Basketball-Reference's method with EuroLeague averages, game by game; a team's win shares add up to
   about its wins. WS/40 = win shares per 40 minutes (about 0.090 is average). All rates come from summed totals over the
   selected games. Built from the official EuroLeague box scores by <code>python -m elstats refresh</code>.</p>
 </footer>
-<script defer src="data/players.js?v=f641c63c33"></script>
-<script defer src="../assets/players.js?v=b62198781f"></script>
-<script defer src="../assets/playercard.js?v=b62198781f"></script>
+<script defer src="data/players.js?v=7e55ddd0b3"></script>
+<script defer src="../assets/players.js?v=94c795bc18"></script>
+<script defer src="../assets/playercard.js?v=94c795bc18"></script>
 <div id="tip" role="tooltip" hidden></div>
 </body>
 </html>

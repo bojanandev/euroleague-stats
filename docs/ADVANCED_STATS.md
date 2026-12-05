@@ -99,6 +99,33 @@ blocks, and plus-minus over his clutch minutes. These are not saved as a table; 
 (Clutch view) and the player card ("In the clutch") sum them in the browser. Per game there means per
 game he played in clutch time.
 
+## Assisted and unassisted makes (`elstats/assisted.py`)
+
+The play-by-play logs an assist (AS) as its own event, usually right after the made shot. Each AS is
+linked to the latest made field goal of the same team, at most 5 seconds of game clock before it, that
+has no assist yet; that make is *assisted*. Every other make is *unassisted*: the scorer created the
+shot himself. An AS with no make to link to is an assist on a shooting foul and changes no make.
+In 2025-26 and 2026-27 about 87-88% of assists link to a field goal, 10-11% go with free throws and about 2% find nothing.
+
+Per player per game: assisted 2-pointers and 3-pointers made (`a2m`, `a3m`). Not saved as a table; the
+player stats page (Creation view: UNAST, UNAST%, AST'D 2PM%, AST'D 3PM%) and the player card's
+percentile ranks ("Unassisted %") sum them in the browser.
+
+## On/off swing (`elstats/onoff.py`)
+
+Built on the lineup stints (`elstats/lineups.py`). Per player per game: the points his team scored and
+allowed and the possessions played while he was on the court; per team per game the same for the whole
+game. Possessions are the average of the two sides' counts in each stint. Summed over the selected
+games (only games he played), *off* = whole game − on, and
+
+- ON NET = 100 × (points on − allowed on) ÷ possessions on; OFF NET the same with him on the bench
+- SWING = ON NET − OFF NET: how much better his team does with him on the court
+
+Not saved as a table; the player stats page (On/off view, and the "On/off swing" leaders) sums them in
+the browser. The table needs 25+ bench possessions for OFF NET; the swing leaders need 150+ possessions
+on the court and 75+ on the bench. On/off mixes a player's own effect with who he plays with and
+against, and small samples swing a lot.
+
 ## Win shares (`elstats/winshares.py`)
 
 Basketball-Reference's win shares with EuroLeague league averages (points per possession, points per
