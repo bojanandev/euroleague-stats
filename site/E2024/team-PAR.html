@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Partizan player stats · EuroLeague 2024-25</title>
 <script>try{var t=localStorage.getItem('elstats-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
-<link rel="stylesheet" href="../assets/site.css?v=178005236b">
-<script defer src="../assets/site.js?v=178005236b"></script>
+<link rel="stylesheet" href="../assets/site.css?v=c4cebf73c8">
+<script defer src="../assets/site.js?v=c4cebf73c8"></script>
 </head>
 <body>
 
@@ -43,6 +43,7 @@
       <button type="button" data-view="basic" aria-pressed="true">Basic</button>
       <button type="button" data-view="shooting" aria-pressed="false">Shooting</button>
       <button type="button" data-view="advanced" aria-pressed="false">Advanced</button>
+      <button type="button" data-view="clutch" aria-pressed="false" title="Last 5 minutes of the 4th quarter and overtime, score within 5">Clutch</button>
     </div>
     <div class="seg" role="group" aria-label="Units" id="unit-seg">
       <button type="button" data-unit="game" aria-pressed="true">Per game</button>
@@ -79,12 +80,14 @@
 <footer>
   <p>PIR is the EuroLeague's performance index rating. USG% = share of team possessions a player used while
   on court: (FGA + 0.44 × FTA + TOV) ÷ the team's total while he played. TS% = PTS ÷ (2 × (FGA + 0.44 × FTA)).
-  eFG% = (FGM + 0.5 × 3PM) ÷ FGA. FT rate = FTA per 100 FGA. All rates come from summed totals over the
+  eFG% = (FGM + 0.5 × 3PM) ÷ FGA. FT rate = FTA per 100 FGA. Clutch time is the last 5 minutes of the 4th quarter
+  and all of overtime while the score is within 5 points; clutch minutes and plus-minus come from who was on the court in the
+  play-by-play. All rates come from summed totals over the
   selected games. Built from the official EuroLeague box scores by <code>python -m elstats refresh</code>.</p>
 </footer>
 <script defer src="data/players.js"></script>
-<script defer src="../assets/players.js?v=178005236b"></script>
-<script defer src="../assets/playercard.js?v=178005236b"></script>
+<script defer src="../assets/players.js?v=c4cebf73c8"></script>
+<script defer src="../assets/playercard.js?v=c4cebf73c8"></script>
 <div id="tip" role="tooltip" hidden></div>
 </body>
 </html>

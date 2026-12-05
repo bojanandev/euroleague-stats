@@ -5,6 +5,16 @@
   // season pages embed their rows; team pages load the season's shared data file (data/players.js)
   const D = window.EL_PLAYER_DATA || JSON.parse(document.getElementById('player-data').textContent);
   window.EL_PLAYER_DATA = D;  // shared with the player card (assets/playercard.js)
+  // clutch numbers (last 5 minutes of the 4th quarter or overtime, score within 5) come sparse:
+  // add them to every row, zeros where the game had no clutch time
+  if (D.clutch && !D.clutchMerged) {
+    const n = D.clutch.cols.length, at = D.cols.length;
+    D.cols = D.cols.concat(D.clutch.cols);
+    D.rows.forEach(function (r) { for (let k = 0; k < n; k++) r.push(0); });
+    // a sparse row is [row index, *values without cgame], or [row index] for a player who sat out the clutch time
+    D.clutch.rows.forEach(function (c) { const r = D.rows[c[0]]; r[at] = 1; for (let k = 1; k < c.length; k++) r[at + k] = c[k]; });
+    D.clutchMerged = true;
+  }
   // a team page fixes the team (<main data-team="CODE">); its Team filter stays hidden
   const FIXED = (document.querySelector('main[data-team]') || { dataset: {} }).dataset.team;
   const C = {};
@@ -40,10 +50,11 @@
     rows.forEach(function (r) {
       let S = by[r[C.p]];
       if (!S) {
-        S = by[r[C.p]] = { p: r[C.p], g: 0, gs: 0, teams: [] };
+        S = by[r[C.p]] = { p: r[C.p], g: 0, gs: 0, cgp: 0, cw: 0, teams: [] };
         SUM.forEach(function (k) { S[k] = 0; });
       }
       S.g += 1; S.gs += r[C.start];
+      if (C.cmin !== undefined && r[C.cmin] > 0) { S.cgp += 1; S.cw += r[C.won]; }  // played in clutch time
       if (S.teams.indexOf(r[C.t]) < 0) S.teams.push(r[C.t]);
       SUM.forEach(function (k) { S[k] += r[C[k]]; });
     });
@@ -53,6 +64,8 @@
     const minGames = state.games === null ? defaultGames() : state.games;
     return S.g >= minGames && S.min / S.g >= state.mins;
   }
+  const CLUTCH_GAMES = FIXED ? 1 : 3;  // fewest clutch games for the clutch table and leaders
+  const clutchOk = function (S) { return S.cgp >= CLUTCH_GAMES; };
   let maxGames = 0;
   function defaultGames() { return Math.ceil(maxGames * 0.4); }  // regular contributors by default
   const div = function (a, b) { return b ? a / b : NaN; };
@@ -61,6 +74,9 @@
       case 'reb': return S.oreb + S.dreb;
       case 'fgm': return S.fg2m + S.fg3m;
       case 'fga': return S.fg2a + S.fg3a;
+      case 'creb': return S.coreb + S.cdreb;
+      case 'cfgm': return S.cfg2m + S.cfg3m;
+      case 'cfga': return S.cfg2a + S.cfg3a;
       default: return S[k];
     }
   }
@@ -79,6 +95,11 @@
     pir40: function (S) { return 40 * div(S.pir, S.min); },
     reb40: function (S) { return 40 * div(x(S, 'oreb') + S.dreb, S.min); },
     ast40: function (S) { return 40 * div(S.ast, S.min); },
+    cfgp: function (S) { return 100 * div(x(S, 'cfgm'), x(S, 'cfga')); },
+    cfg3p: function (S) { return 100 * div(S.cfg3m, S.cfg3a); },
+    cftp: function (S) { return 100 * div(S.cftm, S.cfta); },
+    cts: function (S) { return 100 * div(S.cpts, 2 * (x(S, 'cfga') + 0.44 * S.cfta)); },
+    cwp: function (S) { return 100 * div(S.cw, S.cgp); },
   };
 
   // ---------------------------------------------------------------- formatting
@@ -103,11 +124,26 @@
       ['ftr', 'FT RATE', 'pct', 'FTA per 100 FGA'], ['asttov', 'AST/TOV', 'ratio'],
       ['pts40', 'PTS/40', 'rate', 'Points per 40 minutes'], ['reb40', 'REB/40', 'rate'], ['ast40', 'AST/40', 'rate'],
       ['pir40', 'PIR/40', 'rate', 'PIR per 40 minutes']]),
+    // clutch: per game means per game he played in clutch time, per 40 means per 40 clutch minutes
+    clutch: [['cgp', 'GP', 'int', 'Games he played in clutch time'], ['cwp', 'W–L', 'rec', 'His team\u2019s record in those games'],
+      ['cmin', 'MIN', 'cmin', 'Clutch minutes'], ['cpts', 'PTS', 'ccount'], ['cfgm', 'FGM', 'ccount'], ['cfga', 'FGA', 'ccount'],
+      ['cfgp', 'FG%', 'pct'], ['cfg3m', '3PM', 'ccount'], ['cfg3a', '3PA', 'ccount'], ['cfg3p', '3P%', 'pct'],
+      ['cftm', 'FTM', 'ccount'], ['cfta', 'FTA', 'ccount'], ['cftp', 'FT%', 'pct'], ['cts', 'TS%', 'pct'],
+      ['creb', 'REB', 'ccount'], ['cast', 'AST', 'ccount'], ['cstl', 'STL', 'ccount'], ['ctov', 'TOV', 'ccount'],
+      ['cblk', 'BLK', 'ccount'], ['cpm', '+/−', 'csigned', 'Plus-minus in clutch time']],
   };
+  if (C.cmin === undefined) delete VIEWS.clutch;
   function value(S, col) {  // number used for sorting and display
     const k = col[0], kind = col[2];
     if (kind === 'int') return S[k];
     if (M[k]) return M[k](S);
+    if (kind === 'cmin') return state.unit === 'total' ? S.cmin : div(S.cmin, S.cgp);
+    if (kind === 'ccount' || kind === 'csigned') {
+      const c = x(S, k);
+      if (state.unit === 'total') return c;
+      if (state.unit === 'per40') return 40 * div(c, S.cmin);
+      return div(c, S.cgp);
+    }
     if (k === 'min') return state.unit === 'total' ? S.min : div(S.min, S.g);
     const v = x(S, k);
     if (state.unit === 'total') return v;
@@ -117,11 +153,13 @@
   function text(S, col) {
     const v = value(S, col), kind = col[2];
     if (kind === 'int') return String(v);
+    if (kind === 'rec') return S.cw + '–' + (S.cgp - S.cw);
+    if (kind === 'cmin') return state.unit === 'total' ? f1(v, 0) : clock(v);
     if (col[0] === 'min') return state.unit === 'total' ? f1(v, 0) : clock(v);
     if (kind === 'ratio') return f1(v, 2);
-    const d = state.unit === 'total' && (kind === 'count' || kind === 'signed') ? 0 : 1;
+    const d = state.unit === 'total' && /^c?(count|signed)$/.test(kind) ? 0 : 1;
     const t = f1(v, d);
-    return kind === 'signed' && v > 0 ? '+' + t : t;
+    return /signed$/.test(kind) && v > 0 ? '+' + t : t;
   }
   function matches(S) {
     if (!state.q) return true;
@@ -130,9 +168,10 @@
   }
   let lastCsv = null;
   function renderTable(list) {
+    if (state.view === 'clutch') list = list.filter(clutchOk);
     const cols = VIEWS[state.view];
     if (!state.sort || !cols.some(function (c) { return c[0] === state.sort; })) {
-      state.sort = { basic: 'pts', shooting: 'fgm', advanced: 'usg' }[state.view];
+      state.sort = { basic: 'pts', shooting: 'fgm', advanced: 'usg', clutch: 'cpts' }[state.view];
       state.desc = true;
     }
     const sc = cols.find(function (c) { return c[0] === state.sort; });
@@ -151,7 +190,7 @@
       if (c[0] === state.sort) th.setAttribute('aria-sort', state.desc ? 'descending' : 'ascending');
       const go = function () {
         if (state.sort === c[0]) state.desc = !state.desc;
-        else { state.sort = c[0]; state.desc = !/^(tov|pf)$/.test(c[0]); }
+        else { state.sort = c[0]; state.desc = !/^c?(tov|pf)$/.test(c[0]); }
         render();
       };
       th.addEventListener('click', go);
@@ -179,6 +218,13 @@
     $('more').textContent = 'Show more (' + (list.length - state.shown) + ' more)';
     const unitTxt = { game: 'per game', total: 'totals', per40: 'per 40 minutes' }[state.unit];
     const minGames = state.games === null ? defaultGames() : state.games;
+    if (state.view === 'clutch') {
+      $('table-note').textContent = list.length + (list.length === 1 ? ' player' : ' players') + ' with at least ' + minGames + ' games, ' + state.mins +
+        ' minutes per game and ' + CLUTCH_GAMES + (CLUTCH_GAMES === 1 ? ' game' : ' games') + ' in clutch time, ' +
+        { game: 'per clutch game', total: 'totals', per40: 'per 40 clutch minutes' }[state.unit] +
+        '. Clutch time: the last 5 minutes of the 4th quarter and overtime with the score within 5. Click a column to sort.';
+      return;
+    }
     $('table-note').textContent = list.length + (list.length === 1 ? ' player' : ' players') + ' with at least ' + minGames + ' games and ' + state.mins +
       ' minutes per game' + (state.view === 'advanced' ? '' : ', ' + unitTxt) + '. Click a column to sort.';
   }
@@ -189,7 +235,9 @@
     ['oreb', 'Offensive rebounds', 'count'], ['fd', 'Fouls drawn', 'count'], ['pm', 'Plus-minus', 'signed'],
     ['ts', 'TS%', 'pct'], ['efg', 'eFG%', 'pct'], ['fg3p', '3P%', 'pct'], ['ftp', 'FT%', 'pct'],
     ['usg', 'USG%', 'pct'], ['asttov', 'Assist to turnover ratio', 'ratio'], ['pts40', 'Points per 40 minutes', 'rate'],
-    ['pir40', 'PIR per 40 minutes', 'rate']];
+    ['pir40', 'PIR per 40 minutes', 'rate']].concat(C.cmin === undefined ? [] : [
+    ['cpts', 'Clutch points', 'ccount'], ['cpm', 'Clutch plus-minus', 'csigned'], ['cts', 'Clutch TS%', 'pct'],
+    ['cwp', 'Team win % in his clutch games', 'pct']]);
   // shooting leaders need volume: [attempt stat, per game, label]
   const VOLUME = { ts: ['fga', 3, 'FGA'], efg: ['fga', 3, 'FGA'], fg3p: ['fg3a', 2, '3PA'], ftp: ['fta', 1.5, 'FTA'],
     usg: ['fga', 1, 'FGA'] };
@@ -211,7 +259,7 @@
     const w = document.createElement('div'); w.className = 'chart-wrap'; w.appendChild(svg); parent.appendChild(w);
   }
   function unitLabel(kind) {
-    if (kind !== 'count' && kind !== 'signed') return '';
+    if (!/^c?(count|signed)$/.test(kind)) return '';
     return { game: ' per game', total: ' (totals)', per40: ' per 40 minutes' }[state.unit];
   }
   function renderLeaders(list) {
@@ -219,15 +267,20 @@
     const col = [L[0], L[1], L[2]];
     const need = VOLUME[L[0]];
     if (need) list = list.filter(function (S) { return x(S, need[0]) >= need[1] * S.g; });
+    const isClutch = /^c(pts|pm|ts|wp)$/.test(L[0]);
+    if (isClutch) list = list.filter(clutchOk);
+    if (L[0] === 'cts') list = list.filter(function (S) { return x(S, 'cfga') + S.cfta >= 10; });
     const pts = list.map(function (S) { return { S: S, v: value(S, col) }; }).filter(function (q) { return !isNaN(q.v); })
       .sort(function (a, b) { return b.v - a.v; });
     const avg = pts.length ? pts.reduce(function (a, q) { return a + q.v; }, 0) / pts.length : 0;
     const top = pts.slice(0, state.n);
     $('c-title').textContent = L[1] + unitLabel(L[2]) + ': top ' + top.length;
-    $('c-caption').textContent = (need ? 'Players with at least ' + need[1] + ' ' + need[2] + ' per game. ' : '') + 'Bars start at zero. The dashed line is the average of all ' + pts.length +
+    $('c-caption').textContent = (need ? 'Players with at least ' + need[1] + ' ' + need[2] + ' per game. ' : '') +
+      (isClutch ? 'Players with ' + CLUTCH_GAMES + '+ games in clutch time' + (L[0] === 'cts' ? ' and 10+ clutch shots (FGA + FTA)' : '') +
+        '; per game means per clutch game. ' : '') + 'Bars start at zero. The dashed line is the average of all ' + pts.length +
       ' players who pass the filters. Hover or tap a bar for details.';
     if (!top.length) { $('leaders').textContent = 'No players pass the filters.'; return; }
-    const d = L[2] === 'ratio' ? 2 : (L[2] === 'count' || L[2] === 'signed') && state.unit === 'total' ? 0 : 1;
+    const d = L[2] === 'ratio' ? 2 : /^c?(count|signed)$/.test(L[2]) && state.unit === 'total' ? 0 : 1;
     const rowH = 24, ml = 210, mr = 56, mt = 8, mb = 30, w = 720, h = mt + mb + rowH * top.length;
     const lo = Math.min(0, top[top.length - 1].v, avg), hi = Math.max(top[0].v, avg, 0) || 1;
     const sx = function (v) { return ml + (v - lo) / (hi - lo) * (w - ml - mr); };
@@ -239,7 +292,8 @@
     top.forEach(function (q, i) {
       const y = mt + rowH * (i + 0.5);
       const g = el('g', { class: 'mark row plink-svg', tabindex: '0', 'data-p': q.S.p, 'data-tip': D.players[q.S.p] + ' (' + q.S.teams.map(tshort).join(' / ') +
-        '): ' + f1(q.v, d) + ' · ' + q.S.g + ' games, ' + clock(q.S.min / q.S.g) + ' per game. Click for the player card.' });
+        '): ' + f1(q.v, d) + ' · ' + (isClutch ? q.S.cgp + ' clutch games, ' + clock(q.S.cmin / q.S.cgp) + ' clutch minutes per game, team ' +
+        q.S.cw + '–' + (q.S.cgp - q.S.cw) : q.S.g + ' games, ' + clock(q.S.min / q.S.g) + ' per game') + '. Click for the player card.' });
       g.appendChild(el('rect', { class: 'hit', x: 0, y: y - rowH / 2, width: w, height: rowH }));
       g.appendChild(el('text', { class: 'name', x: ml - 10, y: y, 'text-anchor': 'end', dy: '0.32em' },
         (i + 1) + '. ' + D.players[q.S.p]));
