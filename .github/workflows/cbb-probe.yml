@@ -1,0 +1,25 @@
+name: College basketball API probe
+on:
+  push:
+    branches: [claude/project-thread-7qbvwq]
+    paths: [scripts/cbb_probe.py, .github/workflows/cbb-probe.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests
+      - run: python scripts/cbb_probe.py
+        env:
+          CBBD_API_KEY: ${{ secrets.CBBD_API_KEY }}
+      - name: Save results to branch
+        if: always()
+        run: |
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git add probe-results && git commit -m "Probe results" && git push || true
