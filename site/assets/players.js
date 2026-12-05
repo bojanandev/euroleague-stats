@@ -2,7 +2,10 @@
 // Data comes from <script id="player-data">, written by elstats/players.py.
 (function () {
   'use strict';
-  const D = JSON.parse(document.getElementById('player-data').textContent);
+  // season pages embed their rows; team pages load the season's shared data file (data/players.js)
+  const D = window.EL_PLAYER_DATA || JSON.parse(document.getElementById('player-data').textContent);
+  // a team page fixes the team (<main data-team="CODE">); its Team filter stays hidden
+  const FIXED = (document.querySelector('main[data-team]') || { dataset: {} }).dataset.team;
   const C = {};
   D.cols.forEach(function (c, i) { C[c] = i; });
   const SUM = D.cols.slice(C.min);
@@ -331,6 +334,12 @@
   if (state.phase < 0 && D.phases.length === 1) state.phase = 0;
   options($('f-team'), D.teams.map(function (t, i) { return [i, t[1]]; }).sort(function (a, b) { return a[1].localeCompare(b[1]); }));
   options($('c-stat'), LEAD, state.stat);
+  if (FIXED) {  // a team's roster: everyone who played for it, however little
+    state.team = D.teams.findIndex(function (t) { return t[0] === FIXED; });
+    $('f-team').value = String(state.team);
+    state.games = 0; state.mins = 0;
+    $('f-games').value = '0'; $('f-mins').value = '0';
+  }
   const reset = function () { state.shown = PAGE; render(); };
   $('f-phase').addEventListener('change', function (e) { state.phase = +e.target.value; reset(); });
   $('f-team').addEventListener('change', function (e) { state.team = e.target.value === '' ? -1 : +e.target.value; reset(); });

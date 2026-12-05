@@ -202,6 +202,30 @@ svg.race .name { fill: var(--ink-2); font-size: 11px; }
 svg.race .name.strong { fill: var(--ink); font-weight: 600; }
 svg.chart .halo { paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
 
+.team-cards { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); margin-top: 12px; }
+.tcard-head { display: flex; align-items: baseline; gap: 8px; }
+.tcard-head .card-title { flex: 1; }
+.tcard-rec { font-variant-numeric: tabular-nums; font-weight: 600; }
+.tcard-foot { margin-top: 8px; min-height: 1.2em; }
+.ranks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.page-head .ranks { max-width: 420px; margin: 12px 0; }
+.rk { background: var(--bg); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column;
+  border-left: 3px solid var(--line); }
+.rk.good { border-left-color: var(--up); } .rk.bad { border-left-color: var(--down); }
+.rk-label { font-size: 0.72rem; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.04em; }
+.rk-num { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.rk.good .rk-num { color: var(--up); } .rk.bad .rk-num { color: var(--down); }
+.rk-val { font-size: 0.78rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.page-head .rk { background: var(--surface); }
+.sw.good { background: var(--up); border-radius: 2px; } .sw.bad { background: var(--down); border-radius: 2px; }
+.subtabs { display: flex; gap: 4px; margin: 16px 0 0; border-bottom: 1px solid var(--line); }
+.subtabs a { padding: 8px 14px; text-decoration: none; color: var(--ink-2); font-weight: 600; font-size: 0.92rem;
+  border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.subtabs a:hover { color: var(--ink); }
+.subtabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+h1 .muted { font-weight: 400; }
+main[data-team] > section:first-child > h2:first-child { border-top: 0; margin-top: 16px; }
+
 @media (max-width: 600px) {
   body { font-size: 14px; }
   h1 { font-size: 1.4rem; }

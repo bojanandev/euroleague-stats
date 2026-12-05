@@ -132,8 +132,8 @@ python -m pytest
 
 ## Season pages: standings and team stats
 
-The site has five tabs: **Standings** (the home page, `site/index.html`, shows the latest
-season), **Player stats**, **Team stats**, **Shot chart** and **Round reports**
+The site has six tabs: **Standings** (the home page, `site/index.html`, shows the latest
+season), **Teams**, **Player stats**, **Team stats**, **Shot chart** and **Round reports**
 (`site/rounds.html`). Each season has a standings page (`site/<season>/standings.html`), a player
 stats page (`players.html`), a team stats page (`teams.html`) and a shot chart (`shots.html`). `refresh` rebuilds the current season's
 pages; `python -m elstats pages` rebuilds every season.
@@ -148,6 +148,17 @@ Standings:
   results and ranked by wins, then point difference.
 - **Race chart**: every team's position after each round, with the top 4 or any team you pick
   highlighted.
+
+Teams (`clubs.html`):
+
+- Every team as a card in standings order, with its record, last 5 form and its offensive
+  (ORTG), defensive (DRTG) and net rating ranks from regular-season games. Top 4 and bottom 4
+  ranks are coloured.
+- A card opens the team's page (`team-<CODE>.html`): the same ranks, place, home / away record and
+  pace, and two tabs: **Player stats** (the player stats table and charts, fixed to the team and
+  showing every player who played for it) and **Shot chart** (`team-<CODE>-shots.html`, shots taken
+  or allowed). Both reuse the season pages' scripts and read the season's rows from
+  `site/<season>/data/players.js` and `shots.js`.
 
 Player stats:
 

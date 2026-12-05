@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dubai shot chart · EuroLeague 2026-27</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script defer src="../assets/site.js"></script>
+</head>
+<body>
+
+<div class="site-bar"><a class="site-name" href="../index.html">EuroLeague stats</a><nav class="tabs" aria-label="Sections"><a href="../index.html">Standings</a><a href="../E2026/clubs.html" aria-current="page">Teams</a><a href="../E2026/players.html">Player stats</a><a href="../E2026/teams.html">Team stats</a><a href="../E2026/shots.html">Shot chart</a><a href="../rounds.html">Round reports</a></nav></div>
+<header class="page-head">
+  <nav class="crumbs"><a href="clubs.html">← All teams</a></nav>
+  <h1>Dubai <span class="muted">2026-27</span></h1>
+  <p class="meta">#5 after round 15 · 10–5 · home 4-3, away 6-2 · pace 72.7 (#19) <span class="form"><i class="res l">L</i><i class="res w">W</i><i class="res w">W</i><i class="res l">L</i><i class="res w">W</i></span></p>
+  <div class="ranks"><div class="rk good"><span class="rk-label">Offense</span><span class="rk-num">#4</span><span class="rk-val">118.4</span></div><div class="rk "><span class="rk-label">Defense</span><span class="rk-num">#11</span><span class="rk-val">116.0</span></div><div class="rk "><span class="rk-label">Net</span><span class="rk-num">#7</span><span class="rk-val">+2.5</span></div></div>
+  <nav class="subtabs" aria-label="Team sections"><a href="team-DUB.html">Player stats</a><a href="team-DUB-shots.html" aria-current="page">Shot chart</a></nav>
+</header>
+<main data-team="DUB">
+<section id="chart">
+  <div class="controls">
+    <label hidden>Team <select id="f-team"><option value="-1">All teams</option></select></label>
+    <div class="seg" role="group" aria-label="Whose shots" id="side-seg">
+      <button type="button" data-side="off" aria-pressed="true">Shots taken</button>
+      <button type="button" data-side="def" aria-pressed="false">Shots allowed</button>
+    </div>
+  </div>
+  <details class="filters" id="filters">
+  <summary><span class="filters-title">Filters</span> <span class="muted" id="filter-summary"></span></summary>
+  <div class="controls">
+    <label>Season <select id="season-pick"><option value="../E2026/team-DUB-shots.html" selected>2026-27</option><option value="../E2025/team-DUB-shots.html">2025-26</option></select></label>
+    <label id="player-wrap">Player <select id="f-player"><option value="-1">All players</option></select></label>
+    <label>Phase <select id="f-phase"></select></label>
+    <label>Games <select id="f-split">
+      <option value="all">All games</option><option value="home">Home</option><option value="away">Away</option>
+      <option value="last5">Last 5</option><option value="last10">Last 10</option></select></label>
+  </div>
+  <div class="controls">
+    <label>Shots <select id="f-type"><option value="0">2 and 3 pointers</option><option value="2">2 pointers</option>
+      <option value="3">3 pointers</option></select></label>
+    <label>Context <select id="f-ctx"><option value="0">Any</option><option value="1">Fast break</option>
+      <option value="2">Second chance</option><option value="4">Off turnovers</option></select></label>
+  </div>
+  </details>
+  <div class="tiles" id="tiles"></div>
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Chart view">
+      <button type="button" data-view="hex" aria-pressed="true">Hot spots</button>
+      <button type="button" data-view="zones" aria-pressed="false">Zones</button>
+      <button type="button" data-view="dots" aria-pressed="false">Every shot</button>
+    </div>
+  </div>
+  <div class="court-layout">
+    <figure class="court-fig">
+      <div class="legend" id="legend"></div>
+      <div id="court"></div>
+      <figcaption id="caption"></figcaption>
+    </figure>
+    <aside class="zone-panel" id="zone-panel" aria-live="polite"></aside>
+  </div>
+  <h3>By zone</h3>
+  <p class="muted">Click a column to sort, or a row to list its shooters.</p>
+  <div class="table-wrap"><table id="zone-table"></table></div>
+</section>
+<noscript><p>This page needs JavaScript to draw the shot chart.</p></noscript>
+</main>
+<footer>
+  <p>Field-goal attempts only; free throws have no location. League comparisons use every team's shots under the
+  same phase, games and shot filters. eFG% = (FGM + 0.5 × 3PM) ÷ FGA. Points per shot = points from field goals ÷ FGA.
+  Zones: restricted area (within 1.25 m of the basket), rest of the paint, mid-range (baseline, wings, top),
+  corner threes and above-the-break threes (wings, top). Built from the official EuroLeague shot data by
+  <code>python -m elstats refresh</code>.</p>
+</footer>
+<script defer src="data/shots.js"></script>
+<script defer src="../assets/shots.js"></script>
+<div id="tip" role="tooltip" hidden></div>
+</body>
+</html>
