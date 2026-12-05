@@ -121,7 +121,7 @@ games (only games he played), *off* = whole game − on, and
 - ON NET = 100 × (points on − allowed on) ÷ possessions on; OFF NET the same with him on the bench
 - SWING = ON NET − OFF NET: how much better his team does with him on the court
 
-Not saved as a table; the player stats page (On/off view, and the "On/off swing" leaders) sums them in
+Not saved as a table; the player stats page (Advanced view: ON NET, OFF NET, ON/OFF; and the "On/off swing" leaders) sums them in
 the browser. The table needs 25+ bench possessions for OFF NET; the swing leaders need 150+ possessions
 on the court and 75+ on the bench. On/off mixes a player's own effect with who he plays with and
 against, and small samples swing a lot.
@@ -141,7 +141,7 @@ game and pace over the season), worked out per player per game so they can be su
 
 A team's win shares add up to about its wins: in 2025-26 the 20 teams' totals correlate 0.97 with
 their wins and sum to 94% of them. League average WS/40 is about 0.090. Not saved as a table; the
-player stats page (Value view, "Win shares" leaders) sums them in the browser.
+player stats page (Advanced view: WS, WS/40; "Win shares" leaders) sums them in the browser.
 
 ## RAPM (`elstats/rapm.py`)
 
@@ -155,6 +155,6 @@ possessions. A ridge regression explains them as
 with a penalty λ × (Σ O² + Σ D²) that pulls every player toward 0 until the data says otherwise. λ is
 chosen per season by 5-fold cross-validation over games (2000 for 2026-27 so far, 5000 for 2025-26).
 O-RAPM = O, D-RAPM = D (points saved per 100 possessions; higher is better), RAPM = O-RAPM + D-RAPM.
-Fit on every game of the season, all phases. Not saved as a table: the player stats page (Impact view,
+Fit on every game of the season, all phases. Not saved as a table: the player stats page (Advanced view,
 RAPM leaders) shows it; the game filters change who is listed, not the numbers. Early in a season the
 estimates are noisy and small: read them as a ranking more than as exact points.
