@@ -110,3 +110,18 @@ In 2025-26 and 2026-27 about 87-88% of assists link to a field goal, 10-11% go w
 Per player per game: assisted 2-pointers and 3-pointers made (`a2m`, `a3m`). Not saved as a table; the
 player stats page (Creation view: UNAST, UNAST%, AST'D 2PM%, AST'D 3PM%) and the player card's
 percentile ranks ("Unassisted %") sum them in the browser.
+
+## On/off swing (`elstats/onoff.py`)
+
+Built on the lineup stints (`elstats/lineups.py`). Per player per game: the points his team scored and
+allowed and the possessions played while he was on the court; per team per game the same for the whole
+game. Possessions are the average of the two sides' counts in each stint. Summed over the selected
+games (only games he played), *off* = whole game − on, and
+
+- ON NET = 100 × (points on − allowed on) ÷ possessions on; OFF NET the same with him on the bench
+- SWING = ON NET − OFF NET: how much better his team does with him on the court
+
+Not saved as a table; the player stats page (On/off view, and the "On/off swing" leaders) sums them in
+the browser. The table needs 25+ bench possessions for OFF NET; the swing leaders need 150+ possessions
+on the court and 75+ on the bench. On/off mixes a player's own effect with who he plays with and
+against, and small samples swing a lot.
