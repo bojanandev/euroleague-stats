@@ -14,6 +14,7 @@ Everything is read from the processed tables, so the report needs no network.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 from functools import lru_cache
 from html import escape
@@ -564,7 +565,7 @@ def render_round(season: str, rnd: int, phase: str = "RS", nav: dict | None = No
 
 def page(title: str, body: str, depth: int = 0) -> str:
     up = "../" * depth
-    return f"""<!doctype html>
+    html = f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -580,3 +581,18 @@ def page(title: str, body: str, depth: int = 0) -> str:
 </body>
 </html>
 """
+    return re.sub(r'(assets/[\w-]+\.(?:css|js))"', rf'\1?v={asset_version()}"', html)
+
+
+@lru_cache(maxsize=1)
+def asset_version() -> str:
+    """Short hash of the shared CSS and scripts. Asset links carry it as ``?v=``, so a browser that
+    cached an older site.css / site.js (GitHub Pages lets them be cached for 10 minutes) fetches the
+    new ones as soon as the pages change."""
+    import hashlib
+    from pathlib import Path
+    from . import site
+    h = hashlib.sha256((site.CSS + site.JS).encode())
+    for f in sorted((Path(__file__).parent / "assets").glob("*.js")):
+        h.update(f.read_bytes())
+    return h.hexdigest()[:10]
