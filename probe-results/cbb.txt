@@ -1,0 +1,7 @@
+OK   espn scoreboard                0.2s  29 D1 events on 20261203, 29 final, e.g. 401916292 Western Illinois Leathernecks at Indiana Hoosiers
+OK   espn summary (box+plays)       0.2s  keys=['againstTheSpread', 'article', 'boxscore', 'broadcasts', 'format', 'gameInfo', 'header', 'leaders', 'meta', 'news', 'odds', 'pickcenter', 'plays', 'standings', 'videos', 'wallclockAvailable', 'winprobability']; box players=31 cols=['MIN', 'PTS', 'FG', '3PT', 'FT', 'REB', 'AST', 'TO', 'STL', 'BLK', 'OREB', 'DREB', 'PF']; plays=419, shooting plays=145, with coordinate=145 sample=[{'x': 27, 'y': 2}, {'x': 26, 'y': 8}]; play has participants=True; sample play keys=['awayScore', 'clock', 'coordinate', 'homeScore', 'id', 'period', 'pointsAttempted', 'scoreValue', 'scoringPlay', 'sequenceNumber', 'shootingPlay', 'shortDescription', 'text', 'type', 'wallclock']
+OK   espn old season 2023-24        0.2s  27 events on 2024-03-10
+FAIL ncaa scoreboard                0.6s  HTTPError: 404 Client Error: Not Found for url: https://data.ncaa.com/casablanca/scoreboard/basketball-men/d1/2026/12/03/scoreboard.json
+FAIL ncaa boxscore                  0.5s  HTTPError: 404 Client Error: Not Found for url: https://data.ncaa.com/casablanca/game/None/boxscore.json
+FAIL ncaa pbp                       0.4s  HTTPError: 404 Client Error: Not Found for url: https://data.ncaa.com/casablanca/game/None/pbp.json
+OK   cbbd reachability              0.1s  HTTP 401 (key set: False), '{"message":"Unauthorized. Use \\"Bearer <key>\\". Register for a free API key at CollegeBasketballData.com."}'
