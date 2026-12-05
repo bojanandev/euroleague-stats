@@ -211,7 +211,18 @@ def tabs(active: str, *, up: str = "", season: str | None = None) -> str:
         items += [("Predictions", f"{up}{latest}/tracker.html")]
     links = "".join(f'<a href="{h}"{' aria-current="page"' if t == active else ""}>{t}</a>' for t, h in items)
     return (f'<div class="site-bar"><a class="site-name" href="{up}index.html">EuroLeague stats</a>'
-            f'<nav class="tabs" aria-label="Sections">{links}</nav>{THEME_SWITCH}</div>')
+            f'<nav class="tabs" aria-label="Sections">{links}</nav>{search_button(up)}{THEME_SWITCH}</div>')
+
+
+def search_button(up: str = "") -> str:
+    """Opens the site-wide search (site.js builds the dialog and loads the index on first use, see search.py)."""
+    from .search import index_src
+    return (f'<button type="button" class="search-btn" data-index="{index_src(up)}" data-root="{up}" '
+            'aria-haspopup="dialog" aria-label="Search players and teams" title="Search players and teams (/)">'
+            '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" '
+            'fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="currentColor" '
+            'stroke-width="2" stroke-linecap="round"/></svg><span class="search-label">Search</span>'
+            '<kbd class="search-kbd">/</kbd></button>')
 
 
 # Light / dark switch, top right of the site bar. site.js wires it up; the inline script in page()
@@ -564,6 +575,23 @@ def render_round(season: str, rnd: int, phase: str = "RS", nav: dict | None = No
 </footer>"""
     facts = {"season": season, "round": rnd, "when": when, **f1, **f2, **f3}
     return page(title, body, depth=1), facts
+
+
+# Content hashes of the season data files (site/<season>/data/<name>.js), set as they are written,
+# so the pages that load them can ask for ?v=<hash> and browsers refetch them only when they change.
+DATA_VERSIONS: dict[tuple[str, str], str] = {}
+
+
+def write_data_script(season: str, name: str, path, text: str) -> None:
+    import hashlib
+    path.write_text(text)
+    DATA_VERSIONS[(season, name)] = hashlib.sha256(text.encode()).hexdigest()[:10]
+
+
+def data_src(season: str, name: str) -> str:
+    """The URL of a season data file from a page in that season's folder."""
+    v = DATA_VERSIONS.get((season, name))
+    return f"data/{name}.js" + (f"?v={v}" if v else "")
 
 
 def page(title: str, body: str, depth: int = 0) -> str:

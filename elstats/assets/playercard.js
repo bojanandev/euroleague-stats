@@ -456,9 +456,12 @@
     const t = e.target.closest ? e.target.closest('.plink-svg') : null;
     if (t) { e.preventDefault(); open(+t.getAttribute('data-p')); }
   });
-  // a shared link to a card (#player-P012345) opens it
-  if (location.hash.indexOf('#player-') === 0 && D.ids) {
+  // a shared link to a card (#player-P012345) opens it, also when the hash changes on an open page (site search)
+  function fromHash() {
+    if (location.hash.indexOf('#player-') !== 0 || !D.ids) return;
     const p = D.ids.indexOf(decodeURIComponent(location.hash.slice(8)));
     if (p >= 0) open(p);
   }
+  fromHash();
+  window.addEventListener('hashchange', fromHash);
 })();

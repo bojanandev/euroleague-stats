@@ -61,8 +61,8 @@ def shot_data(season: str) -> dict:
 
 
 def render_shots(season: str, seasons: list[str]) -> str:
+    """The shots live in the shared data file (data/shots.js, see write_data), loaded after the page paints."""
     data = shot_data(season)
-    blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
     opts = "".join(f'<option value="../{s}/shots.html"{" selected" if s == season else ""}>'
                    f'{R.season_label(s)}</option>' for s in sorted(seasons, reverse=True))
     n = len(data["cols"]["x"])
@@ -73,7 +73,7 @@ def render_shots(season: str, seasons: list[str]) -> str:
   <p class="meta">{n:,} field-goal attempts with court location · through {escape(data["last"])}</p>
 </header>
 {main_html(opts)}
-<script type="application/json" id="shot-data">{blob}</script>
+<script defer src="{R.data_src(season, "shots")}"></script>
 <script defer src="../assets/shots.js"></script>"""
     return R.page(f"Shot chart · EuroLeague {R.season_label(season)}", body, depth=1)
 
@@ -139,7 +139,35 @@ def main_html(opts: str, team: str | None = None) -> str:
 </footer>"""
 
 
+# Packed columns: every value of a column is (value - offset) written as `width` digits in base 64,
+# so a shot takes about 15 characters instead of about 30 as JSON numbers. The data file unpacks
+# them into plain arrays before any page script runs, so the scripts see ``cols`` as before.
+B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+UNPACK = ("(function(d){var A='" + B64 + "',V={},i;for(i=0;i<64;i++)V[A.charAt(i)]=i;"
+          "Object.keys(d.packed).forEach(function(k){var c=d.packed[k],o=c[0],w=c[1],s=c[2],n=s.length/w,a=new Array(n),j,p,v,q;"
+          "for(j=0,p=0;j<n;j++){for(v=0,q=0;q<w;q++)v=v*64+V[s.charAt(p++)];a[j]=v+o}d.cols[k]=a});"
+          "delete d.packed;return d})")
+
+
+def pack(values: list[int]) -> list:
+    """[offset, width, digits] for one column (see UNPACK)."""
+    if not values:
+        return [0, 1, ""]
+    lo, hi = min(values), max(values)
+    width = 1
+    while 64 ** width <= hi - lo:
+        width += 1
+    out = []
+    for v in values:
+        v -= lo
+        out.append("".join(B64[(v >> (6 * k)) & 63] for k in range(width - 1, -1, -1)))
+    return [lo, width, "".join(out)]
+
+
 def write_data(season: str, path) -> None:
-    """The season's rows as a script for team pages: ``window.EL_SHOT_DATA = {...}``."""
-    blob = json.dumps(shot_data(season), separators=(",", ":")).replace("</", "<\\/")
-    path.write_text("window.EL_SHOT_DATA = " + blob + ";\n")
+    """The season's shots as a script for the shot chart page, team pages and player cards: ``window.EL_SHOT_DATA = {...}``."""
+    data = shot_data(season)
+    data["packed"] = {k: pack(v) for k, v in data["cols"].items()}
+    data["cols"] = {}
+    blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
+    R.write_data_script(season, "shots", path, "window.EL_SHOT_DATA = " + UNPACK + "(" + blob + ");\n")

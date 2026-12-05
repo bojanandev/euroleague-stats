@@ -181,7 +181,7 @@ details.filters[open] > summary { border-bottom: 1px solid var(--line); margin-b
 figure h3 { margin-top: 8px; }
 svg.chart .bar.flat { stroke: var(--base); }
 .site-bar { border-bottom: 1px solid var(--line); background: var(--surface); }
-.site-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 0 max(16px, calc((100% - 1040px) / 2 + 16px)); }
+.site-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 0 max(16px, calc((100% - 1120px) / 2 + 16px)); }
 .site-name { font-weight: 700; color: var(--ink); text-decoration: none; padding: 12px 0; }
 .tabs { display: flex; gap: 2px; overflow-x: auto; }
 .tabs a { padding: 12px 12px 10px; color: var(--ink-2); text-decoration: none; font-weight: 600; font-size: 0.92rem;
@@ -199,7 +199,7 @@ svg.chart .bar.flat { stroke: var(--base); }
 .theme-switch[aria-checked="true"] .theme-track { background: var(--accent); }
 .theme-switch[aria-checked="true"] .theme-knob { transform: translateX(14px); }
 @media (prefers-reduced-motion: reduce) { .theme-track, .theme-knob { transition: none; } }
-@media (max-width: 900px) {  /* keep the switch beside the site name when the tabs wrap */
+@media (max-width: 900px) {  /* keep the search and the switch beside the site name when the tabs wrap */
   .site-name { flex: 1 0 auto; } .theme-switch { order: 1; } .tabs { order: 2; flex-basis: 100%; }
 }
 .crumbs a[aria-current] { color: var(--ink); text-decoration: none; font-weight: 600; }
@@ -268,7 +268,7 @@ table.simbox td:first-child { white-space: nowrap; }
 
 @media (min-width: 901px) {  /* eight tabs: keep the bar on one line, the tabs scroll if they must */
   .site-bar { flex-wrap: nowrap; column-gap: 12px; } .site-name { white-space: nowrap; flex: none; }
-  .tabs { min-width: 0; } .tabs a { padding-left: 8px; padding-right: 8px; } .theme-switch { flex: none; }
+  .tabs { min-width: 0; } .tabs a { padding-left: 8px; padding-right: 8px; } .theme-switch, .search-btn { flex: none; }
 }
 td.pj { min-width: 3.2em; } td.pj-strong { color: #fff; font-weight: 600; }
 table.pj-grid { font-size: 0.8rem; } table.pj-grid th, table.pj-grid td { padding: 4px 5px; }
@@ -314,6 +314,62 @@ svg.chart .mark:hover .pc-gbar, svg.chart .mark:focus .pc-gbar { opacity: 1; }
   .pc-tiles .tile-label { font-size: 0.66rem; } .pc-tiles .tile-sub { display: none; }
 }
 .pc-log { font-size: 0.84rem; } .pc-log th, .pc-log td { padding: 4px 7px; }
+
+/* site-wide search: button in the site bar, dialog built by site.js */
+.search-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 0.88rem;
+  color: var(--ink-2); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; cursor: pointer; }
+.search-btn:hover { color: var(--ink); border-color: var(--accent); }
+.search-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.search-btn + .theme-switch { margin-left: 0; }
+.search-label { display: none; }  /* icon and "/" only: the eight tabs need the room */
+.search-kbd, .search-close { font: inherit; font-size: 0.75rem; color: var(--ink-2); border: 1px solid var(--line);
+  border-radius: 4px; padding: 0 5px; background: var(--surface); }
+dialog.search-dlg { width: min(560px, calc(100vw - 24px)); margin: 10vh auto auto; padding: 0; border: 1px solid var(--line);
+  border-radius: 12px; background: var(--bg); color: var(--ink); box-shadow: 0 10px 40px rgba(0,0,0,0.35); }
+dialog.search-dlg::backdrop { background: rgba(0,0,0,0.45); }
+.search-box { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.search-box input[type="search"] { flex: 1; width: auto; min-width: 0; font-size: 1rem; border: 0; padding: 6px 2px;
+  background: transparent; outline: none; }
+.search-close { cursor: pointer; padding: 2px 6px; }
+.search-results { list-style: none; margin: 0; padding: 4px 0; max-height: min(60vh, 520px); overflow-y: auto; }
+.search-results li { margin: 0; }
+.search-results a { display: grid; grid-template-columns: 4em 1fr; column-gap: 10px; padding: 7px 14px;
+  text-decoration: none; color: var(--ink); }
+.search-results li[aria-selected="true"] a { background: var(--surface); }
+.search-kind { grid-row: span 2; align-self: center; font-size: 0.72rem; color: var(--ink-2); text-transform: uppercase;
+  letter-spacing: 0.04em; }
+.search-name { font-weight: 600; }
+.search-meta { font-size: 0.8rem; color: var(--ink-2); }
+.search-status { margin: 0; padding: 4px 14px 10px; font-size: 0.82rem; }
+.search-status:empty { display: none; }
+
+/* phones */
+@media (max-width: 900px) {
+  .search-btn { order: 1; margin-left: 0; padding: 6px 9px; } .search-kbd { display: none; }
+  .site-name { flex: 1 0 auto; } .theme-switch { order: 1; margin-left: 4px; }
+}
+.tabs { scrollbar-width: none; } .tabs::-webkit-scrollbar { display: none; }
+.tabs.overflow:not(.at-end) { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+@media (hover: none) { .search-kbd { display: none; } }
+@media (max-width: 700px) {
+  /* the long tables keep the rank and name in view while the numbers scroll */
+  #player-table th:nth-child(1), #player-table td:nth-child(1), #team-table th:nth-child(1), #team-table td:nth-child(1) {
+    position: sticky; left: 0; z-index: 1; background: var(--bg); width: 2.4em; min-width: 2.4em; max-width: 2.4em; padding-right: 4px; }
+  #player-table th:nth-child(2), #player-table td:nth-child(2), #team-table th:nth-child(2), #team-table td:nth-child(2) {
+    position: sticky; left: 2.4em; z-index: 1; background: var(--bg); box-shadow: 1px 0 0 var(--line); }
+  #player-table td:nth-child(2) { max-width: 9.5em; overflow: hidden; text-overflow: ellipsis; }
+  #player-table tbody tr:hover td, #team-table tbody tr:hover td { background: var(--surface); }
+  .tiles:not(.pc-tiles) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .tile { padding: 7px 9px; } .tile-value { font-size: 1.2rem; } .tile-label { font-size: 0.68rem; }
+  .tile-sub { font-size: 0.72rem; }
+  .pteams { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .pteam { flex-wrap: wrap; column-gap: 6px; row-gap: 0; min-width: 0; }
+  .pteam .pname { font-size: 0.98rem; }
+  .controls { gap: 8px 10px; }
+  .page-head { padding-top: 16px; }
+  h2 { margin-top: 28px; }
+}
 
 @media (max-width: 600px) {
   body { font-size: 14px; }

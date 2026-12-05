@@ -1,9 +1,9 @@
-// Player stats page: aggregates the embedded per-game rows and draws the table and charts.
-// Data comes from <script id="player-data">, written by elstats/players.py.
+// Player stats page: aggregates the per-game rows and draws the table and charts.
+// Data comes from data/players.js (window.EL_PLAYER_DATA), written by elstats/players.py.
 (function () {
   'use strict';
-  // season pages embed their rows; team pages load the season's shared data file (data/players.js)
-  const D = window.EL_PLAYER_DATA || JSON.parse(document.getElementById('player-data').textContent);
+  // the player stats page and team pages load the season's shared data file (data/players.js) first
+  const D = window.EL_PLAYER_DATA;
   window.EL_PLAYER_DATA = D;  // shared with the player card (assets/playercard.js)
   // clutch numbers (last 5 minutes of the 4th quarter or overtime, score within 5) come sparse:
   // add them to every row, zeros where the game had no clutch time

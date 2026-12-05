@@ -29,10 +29,10 @@ def test_team_pages(tmp_path: Path):
     leader = CL.club_table("E2026")[0]["code"]
     assert clubs.index(f'href="team-{leader}.html"') == clubs.index('href="team-', first)
     page = (out / "team-MAD.html").read_text()
-    assert '<main data-team="MAD">' in page and 'src="data/players.js"' in page
+    assert '<main data-team="MAD">' in page and 'src="data/players.js' in page
     assert 'href="team-MAD-shots.html"' in page and 'aria-current="page">Player stats' in page
     shots = (out / "team-MAD-shots.html").read_text()
-    assert 'src="data/shots.js"' in shots and 'aria-current="page">Shot chart' in shots
+    assert 'src="data/shots.js' in shots and 'aria-current="page">Shot chart' in shots
     assert (out / "data" / "players.js").read_text().startswith("window.EL_PLAYER_DATA = {")
-    assert (out / "data" / "shots.js").read_text().startswith("window.EL_SHOT_DATA = {")
+    assert (out / "data" / "shots.js").read_text().startswith("window.EL_SHOT_DATA = (function(d)")
     assert 'href="../E2026/clubs.html"' in (out / "teams.html").read_text()  # Teams tab

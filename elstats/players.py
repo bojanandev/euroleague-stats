@@ -104,8 +104,9 @@ def bios(season: str, ids: list[str]) -> list[list]:
 
 
 def render_players(season: str, seasons: list[str]) -> str:
+    """The rows live in the shared data file (data/players.js, see write_data): the page itself stays
+    small and paints at once, and the browser caches the rows for the team pages and player cards."""
     data = player_game_rows(season)
-    blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
     opts = "".join(f'<option value="../{s}/players.html"{" selected" if s == season else ""}>'
                    f'{R.season_label(s)}</option>' for s in sorted(seasons, reverse=True))
     body = f"""
@@ -116,7 +117,7 @@ def render_players(season: str, seasons: list[str]) -> str:
   <nav class="toc"><a href="#table">Table</a><a href="#charts">Charts</a></nav>
 </header>
 {main_html(opts)}
-<script type="application/json" id="player-data">{blob}</script>
+<script defer src="{R.data_src(season, "players")}"></script>
 <script defer src="../assets/players.js"></script>
 <script defer src="../assets/playercard.js"></script>"""
     return R.page(f"Player stats · EuroLeague {R.season_label(season)}", body, depth=1)
@@ -196,6 +197,6 @@ def main_html(opts: str, team: str | None = None) -> str:
 
 
 def write_data(season: str, path) -> None:
-    """The season's rows as a script for team pages: ``window.EL_PLAYER_DATA = {...}``."""
+    """The season's rows as a script for the player stats page, team pages and player cards: ``window.EL_PLAYER_DATA = {...}``."""
     blob = json.dumps(player_game_rows(season), separators=(",", ":")).replace("</", "<\\/")
-    path.write_text("window.EL_PLAYER_DATA = " + blob + ";\n")
+    R.write_data_script(season, "players", path, "window.EL_PLAYER_DATA = " + blob + ";\n")

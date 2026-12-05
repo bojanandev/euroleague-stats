@@ -82,7 +82,8 @@ picked up again on the next run.
 `site/<season>/round-<nn>.html` and updating the round list at `site/rounds.html`. Pages are plain
 HTML with interactive charts (hover or tap a mark for details, click a table column to sort) and
 follow the system's light or dark mode until you flip the switch at the top right, which the browser
-remembers. Open `site/index.html` locally, or see the published copy
+remembers. The search button next to it (or the `/` key) finds any player or team from every season:
+a team opens its page, a player their player card. Open `site/index.html` locally, or see the published copy
 on GitHub Pages: a workflow (`.github/workflows/pages.yml`) publishes `site/` whenever it changes
 on main.
 
@@ -160,7 +161,9 @@ Teams (`clubs.html`):
   pace, and two tabs: **Player stats** (the player stats table and charts, fixed to the team and
   showing every player who played for it) and **Shot chart** (`team-<CODE>-shots.html`, shots taken
   or allowed). Both reuse the season pages' scripts and read the season's rows from
-  `site/<season>/data/players.js` and `shots.js`.
+  `site/<season>/data/players.js` and `shots.js`, which the season's player stats and shot chart
+  pages load too: the pages stay small and paint at once, and the browser downloads the rows once
+  for all of them. Shot rows are packed (about 15 characters a shot) and unpacked in the browser.
 
 Predictions (`predictions.html`, latest season only, the next round):
 

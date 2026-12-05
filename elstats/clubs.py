@@ -184,17 +184,24 @@ def render_team(season: str, code: str, tab: str, teams: list[dict], seasons_wit
     extra = '\n<script defer src="../assets/playercard.js"></script>' if tab == "players" else ""
     body = f"""{head}
 {main}
-<script defer src="data/{script}.js"></script>
+<script defer src="{R.data_src(season, script)}"></script>
 <script defer src="../assets/{script}.js"></script>{extra}"""
     return R.page(f"{t['short']} {title} · EuroLeague {R.season_label(season)}", body, depth=1)
 
 
+def write_data(season: str, site_dir: Path) -> None:
+    """The season's shared player and shot rows (data/players.js, data/shots.js)."""
+    out = site_dir / season / "data"
+    out.mkdir(parents=True, exist_ok=True)
+    PL.write_data(season, out / "players.js")
+    SH.write_data(season, out / "shots.js")
+
+
 def build(season: str, seasons: list[str], site_dir: Path) -> list[Path]:
-    """Write the Teams page, every team's two tabs and the shared data files for one season."""
+    """Write the Teams page and every team's tabs for one season (the shared data files first, unless already written)."""
     out = site_dir / season
-    (out / "data").mkdir(parents=True, exist_ok=True)
-    PL.write_data(season, out / "data" / "players.js")
-    SH.write_data(season, out / "data" / "shots.js")
+    if (season, "shots") not in R.DATA_VERSIONS:
+        write_data(season, site_dir)
     written = [out / "clubs.html"]
     (out / "clubs.html").write_text(render_clubs(season, seasons))
     teams = club_table(season)
