@@ -135,28 +135,26 @@ python -m pytest
 
 ## Season pages: standings and team stats
 
-The site has six tabs, plus Predictions and Projections while the season has games ahead: **Standings** (the home page,
-`site/index.html`, shows the latest season), **Teams**, **Player stats**, **Team stats**, **Shot chart** and **Round reports**
+The site has five tabs, plus Predictions and Projections while the season has games ahead: **Standings** (the home page,
+`site/index.html`, shows the latest season), **Player stats**, **Team stats**, **Shot chart** and **Round reports**
 (`site/rounds.html`). Each season has a standings page (`site/<season>/standings.html`), a player
 stats page (`players.html`), a team stats page (`teams.html`) and a shot chart (`shots.html`). `refresh` rebuilds the current season's
 pages; `python -m elstats pages` rebuilds every season.
 
-Standings:
+Standings has two views, switched at the top of the page (the choice is kept in the URL as `#detailed`):
 
-- **Table**: the official table after any round (tie-breakers included), with places moved since
+- **Teams** (default): every team as a card in standings order, with its record, last 5 form and its offensive
+  (ORTG), defensive (DRTG) and net rating ranks from regular-season games. Top 4 and bottom 4
+  ranks are coloured. (The old Teams tab, `clubs.html`, now redirects here.)
+- **Detailed**: the official table after any round (tie-breakers included), with places moved since
   the previous round, W–L, win%, games behind, points for and against, home and away records,
   last 10, last 5 form, current streak, and strength of schedule: SoS (average win% of all
   remaining opponents), SoS5 and SoS10 (the next 5 and 10 opponents). Playoff (1–6) and play-in (7–10) places are marked.
-- **Splits**: home-only, away-only, last 5 rounds and last 10 rounds tables, computed from the
+  Splits: home-only, away-only, last 5 rounds and last 10 rounds tables, computed from the
   results and ranked by wins, then point difference.
-- **Race chart**: every team's position after each round, with the top 4 or any team you pick
-  highlighted.
 
-Teams (`clubs.html`):
+Team pages:
 
-- Every team as a card in standings order, with its record, last 5 form and its offensive
-  (ORTG), defensive (DRTG) and net rating ranks from regular-season games. Top 4 and bottom 4
-  ranks are coloured.
 - A card opens the team's page (`team-<CODE>.html`): the same ranks, place, home / away record and
   pace, and two tabs: **Player stats** (the player stats table and charts, fixed to the team and
   showing every player who played for it) and **Shot chart** (`team-<CODE>-shots.html`, shots taken

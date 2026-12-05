@@ -23,7 +23,7 @@ def test_club_table_order_and_ranks():
 def test_team_pages(tmp_path: Path):
     S.build_season_pages(["E2026"], site_dir=tmp_path)
     out = tmp_path / "E2026"
-    clubs = (out / "clubs.html").read_text()
+    clubs = (out / "standings.html").read_text()  # Teams view of the standings page
     assert 'href="team-MAD.html"' in clubs and "Offense" in clubs
     first = clubs.index('class="card tcard"')
     logos = CL.crests("E2026")
@@ -38,4 +38,7 @@ def test_team_pages(tmp_path: Path):
     assert 'src="data/shots.js' in shots and 'aria-current="page">Shot chart' in shots
     assert (out / "data" / "players.js").read_text().startswith("window.EL_PLAYER_DATA = {")
     assert (out / "data" / "shots.js").read_text().startswith("window.EL_SHOT_DATA = (function(d)")
-    assert 'href="../E2026/clubs.html"' in (out / "teams.html").read_text()  # Teams tab
+    assert 'url=standings.html' in (out / "clubs.html").read_text()  # old Teams tab redirects
+    assert 'clubs.html' not in (out / "teams.html").read_text()  # no Teams tab any more
+    assert 'href="standings.html">← All teams' in page and 'aria-current="page">Standings' in page
+    assert "race-chart" not in clubs and 'data-mode="detailed"' in clubs and 'id="st-table"' in clubs

@@ -3,8 +3,11 @@
 The official regular-season table after every round comes from the ``standings`` table, so
 positions include the EuroLeague's tie-breakers. ``site/assets/standings.js`` adds what the
 official table does not have: home / away tables and the table over the last N rounds (computed
-from game results, ranked by wins then point difference), streaks, the strength of each team's
-remaining schedule, and a chart of every team's position round by round.
+from game results, ranked by wins then point difference), streaks and the strength of each team's
+remaining schedule.
+
+The page opens on the Teams view: the team cards in standings order (see clubs.team_cards).
+"Detailed" switches to the table; the choice is kept in the URL (``#detailed``).
 """
 from __future__ import annotations
 
@@ -52,18 +55,27 @@ def render_standings(season: str, seasons: list[str], up: str = "../") -> str:
                    f'{R.season_label(s)}</option>' for s in sorted(seasons, reverse=True))
     po, pi = data["zones"]
     meta = (f"Regular season · after round {done[-1]} of {data['rounds']}" if done else "No standings yet")
+    from .clubs import CARDS_NOTE, team_cards  # clubs imports this module
+    prefix = "" if up else f"{season}/"
     body = f"""
 {R.tabs("Standings", up=up, season=season)}
 <header class="page-head">
   <h1>EuroLeague {R.season_label(season)} standings</h1>
   <p class="meta">{escape(meta)}</p>
-  <nav class="toc"><a href="#table">Table</a><a href="#race">Race chart</a></nav>
 </header>
 <main>
-<section id="table">
-  <h2>Table</h2>
+<div class="controls">
+  <label>Season <select id="season-pick">{opts}</select></label>
+  <div class="seg" role="group" aria-label="Standings view">
+    <button type="button" data-mode="teams" aria-pressed="true">Teams</button>
+    <button type="button" data-mode="detailed" aria-pressed="false">Detailed</button>
+  </div>
+</div>
+<section id="teams" aria-label="Teams">
+{team_cards(season, prefix)}
+</section>
+<section id="detailed" aria-label="Detailed standings" hidden>
   <div class="controls">
-    <label>Season <select id="season-pick">{opts}</select></label>
     <label>After round <select id="f-round"></select></label>
     <div class="seg" role="group" aria-label="Which games">
       <button type="button" data-view="official" aria-pressed="true">Official</button>
@@ -78,18 +90,10 @@ def render_standings(season: str, seasons: list[str], up: str = "../") -> str:
   <p class="muted" id="table-note"></p>
   <div class="table-wrap"><table class="tsort standings" id="st-table"></table></div>
 </section>
-<section id="race">
-  <h2>Race chart</h2>
-  <p class="lede">Every team's position after each round. Pick teams to follow, or hover a line.</p>
-  <div class="controls"><label>Follow <select id="r-team"><option value="">Top 4 after the selected round</option></select></label></div>
-  <figure>
-    <div id="race-chart"></div>
-    <figcaption>Shaded bands mark the playoff and play-in places. Hover or tap a point for the record at that round.</figcaption>
-  </figure>
-</section>
-<noscript><p>This page needs JavaScript to build its tables and charts.</p></noscript>
+<noscript><p>The detailed table needs JavaScript.</p></noscript>
 </main>
 <footer>
+  <p>{CARDS_NOTE}</p>
   <p>The official table includes the EuroLeague's tie-breakers. Home, away and last-N tables are computed
   from game results and ranked by wins, then point difference, so ties can differ from official rules.
   <em>SoS</em> (strength of schedule) is the average win% of a team's remaining regular-season opponents, as of

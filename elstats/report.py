@@ -189,7 +189,7 @@ def has_games_ahead(season: str) -> bool:
 
 
 def tabs(active: str, *, up: str = "", season: str | None = None) -> str:
-    """Site-wide tab bar: Standings, Teams, Player stats, Team stats, Shot chart, Round reports, and
+    """Site-wide tab bar: Standings (with the team cards), Player stats, Team stats, Shot chart, Round reports, and
     Predictions and Projections while the latest season has games ahead.
 
     ``up`` is the path back to the site root ("" or "../"). Season pages link to the same
@@ -199,7 +199,6 @@ def tabs(active: str, *, up: str = "", season: str | None = None) -> str:
     latest = seasons[-1] if seasons else None
     season = season or latest
     items = [("Standings", f"{up}index.html" if season == latest else f"{up}{season}/standings.html"),
-             ("Teams", f"{up}{season}/clubs.html"),
              ("Player stats", f"{up}{season}/players.html"),
              ("Team stats", f"{up}{season}/teams.html"),
              ("Shot chart", f"{up}{season}/shots.html"),
