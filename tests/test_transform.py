@@ -83,3 +83,19 @@ def test_standings_table():
     assert (df["wins"] + df["losses"] == df["games_played"]).all()
     assert df["win_pct"].between(0, 1).all()
     assert (df["points_for"] - df["points_against"] == df["point_diff"]).all()
+
+
+def test_people_table_keeps_players_latest_spell():
+    raw = {"data": [
+        {"type": "J", "person": {"code": "012345", "name": "DOE, JOHN", "height": 201, "birthDate": "2000-01-02T00:00:00",
+                                 "country": {"name": "Spain"}}, "positionName": "Forward", "club": {"code": "MAD"},
+         "dorsal": "7", "active": False, "startDate": "2026-07-01T00:00:00"},
+        {"type": "J", "person": {"code": "012345", "name": "DOE, JOHN", "height": 201, "birthDate": "2000-01-02T00:00:00",
+                                 "country": {"name": "Spain"}}, "positionName": "Forward", "club": {"code": "BAR"},
+         "dorsal": "9", "active": True, "startDate": "2026-11-01T00:00:00"},
+        {"type": "E", "person": {"code": "099999", "name": "COACH"}, "club": {"code": "BAR"}},
+    ]}
+    df = T.people_table(raw, "E2026")
+    assert len(df) == 1
+    r = df.iloc[0]
+    assert r.player_id == "P012345" and r.club_code == "BAR" and r.position == "Forward" and r.height_cm == 201

@@ -58,3 +58,14 @@ def test_simulation_matches_model_points(monkeypatch):
         assert math.isclose(sum(p["pts"] for p in S[side]["players"]), pts.mean(), rel_tol=1e-6)
         assert math.isclose(sum(p["min"] for p in S[side]["players"]), 200 * (1 + S["ot"] / 8), rel_tol=0.05)
     assert abs(S["p_home"] - x["m"].p_home) < 0.1
+
+
+def test_projections_add_up():
+    from elstats import projections as PJ
+    S = PJ.simulate("E2026", sims=500, seed=1)
+    T = S["teams"]
+    assert len(T) == 20
+    assert math.isclose(sum(t["title"] for t in T), 1) and math.isclose(sum(t["ff"] for t in T), 4)
+    assert math.isclose(sum(t["playoffs"] for t in T), 8) and math.isclose(sum(t["top6"] for t in T), 6)
+    for t in T:
+        assert t["w"] <= t["proj_w"] <= t["w"] + S["left"] and math.isclose(t["pos"].sum(), 1)

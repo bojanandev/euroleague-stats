@@ -12,7 +12,9 @@
     site/<season>/team-<CODE>[-shots].html   one team's player stats and shot chart tabs (see clubs.py)
     site/<season>/data/*.js            player and shot rows shared by the team pages
     site/<season>/predictions.html     the next round: win chances, key matchups (see predictions.py)
-    site/<season>/simulation.html      the next round played 10,000 times: box scores (see simulation.py)
+    site/<season>/projections.html     the rest of the season simulated: final standings, playoff and Final Four odds
+    site/<season>/tracker.html         how the published predictions did, round by round (see tracker.py)
+    site/<season>/simulation.html      the next round played 10,000 times: box scores (see simulation.py); hidden, see SHOW_SIMULATION
     site/assets/site.css, site.js      shared styling, tooltips and table sorting
     site/assets/{standings,players,teams,shots}.js   the season pages' tables and charts
 
@@ -31,12 +33,17 @@ from . import report as R
 from . import clubs as CL
 from . import players as PL
 from . import predictions as PR
+from . import projections as PJ
 from . import simulation as SIM
 from . import shots as SH
 from . import standings as ST
 from . import teams as T
+from . import tracker as TR
 
 log = logging.getLogger("elstats")
+
+# The simulation page (simulation.py) is built only when this is True (then add it to report.tabs). Hidden for now (bojan, 2026-12-05).
+SHOW_SIMULATION = False
 
 SITE_DIR = Path(os.environ.get("ELSTATS_SITE_DIR", "site"))
 
@@ -92,8 +99,15 @@ def build_season_pages(seasons: list[str] | None = None, site_dir: Path | None =
             written.append(out)
             log.info("wrote %s", out)
         written += CL.build(season, on_disk, site_dir)
-        if season == on_disk[-1]:  # the next round: predictions and simulation, latest season only
-            for name, render in (("predictions.html", PR.render_predictions), ("simulation.html", SIM.render_simulation)):
+        if season == on_disk[-1]:  # the next round's predictions, their track record and the projections, latest season only
+            TR.record(season)
+            pages = [("predictions.html", PR.render_predictions), ("tracker.html", TR.render_tracker),
+                     ("projections.html", PJ.render_projections)]
+            if SHOW_SIMULATION:
+                pages.append(("simulation.html", SIM.render_simulation))
+            else:
+                (site_dir / season / "simulation.html").unlink(missing_ok=True)
+            for name, render in pages:
                 out = site_dir / season / name
                 html = render(season, on_disk)
                 if html is None:
@@ -153,7 +167,7 @@ def write_assets(site_dir: Path) -> None:
     a.mkdir(parents=True, exist_ok=True)
     (a / "site.css").write_text(CSS)
     (a / "site.js").write_text(JS)
-    for js in ("teams.js", "standings.js", "players.js", "shots.js"):
+    for js in ("teams.js", "standings.js", "players.js", "shots.js", "playercard.js", "lineups.js"):
         (a / js).write_text((Path(__file__).parent / "assets" / js).read_text())
     (site_dir / ".nojekyll").write_text("")
 
@@ -349,6 +363,20 @@ svg.chart .bar.flat { stroke: var(--base); }
   border-bottom: 2px solid transparent; white-space: nowrap; }
 .tabs a:hover { color: var(--ink); }
 .tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+.theme-switch { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 6px 0;
+  background: none; border: 0; color: var(--ink-2); font: inherit; font-size: 0.9rem; cursor: pointer; }
+.theme-switch:hover { color: var(--ink); }
+.theme-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.theme-track { position: relative; width: 34px; height: 20px; border-radius: 999px; background: var(--line);
+  transition: background 0.15s; }
+.theme-knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--bg); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); transition: transform 0.15s; }
+.theme-switch[aria-checked="true"] .theme-track { background: var(--accent); }
+.theme-switch[aria-checked="true"] .theme-knob { transform: translateX(14px); }
+@media (prefers-reduced-motion: reduce) { .theme-track, .theme-knob { transition: none; } }
+@media (max-width: 900px) {  /* keep the switch beside the site name when the tabs wrap */
+  .site-name { flex: 1 0 auto; } .theme-switch { order: 1; } .tabs { order: 2; flex-basis: 100%; }
+}
 .crumbs a[aria-current] { color: var(--ink); text-decoration: none; font-weight: 600; }
 .sw.zone-po { background: var(--zone-po); border-radius: 2px; } .sw.zone-pi { background: var(--zone-pi); border-radius: 2px; }
 svg.race .band.po { fill: var(--zone-po); opacity: 0.08; } svg.race .band.pi { fill: var(--zone-pi); opacity: 0.12; }
@@ -413,6 +441,55 @@ svg.chart .mark:hover .hbar { fill: var(--ink); }
 table.simbox td:first-child { white-space: nowrap; }
 .simgame h2 { margin-top: 48px; }
 
+@media (min-width: 901px) {  /* eight tabs: keep the bar on one line, the tabs scroll if they must */
+  .site-bar { flex-wrap: nowrap; column-gap: 12px; } .site-name { white-space: nowrap; flex: none; }
+  .tabs { min-width: 0; } .tabs a { padding-left: 8px; padding-right: 8px; } .theme-switch { flex: none; }
+}
+td.pj { min-width: 3.2em; } td.pj-strong { color: #fff; font-weight: 600; }
+table.pj-grid { font-size: 0.8rem; } table.pj-grid th, table.pj-grid td { padding: 4px 5px; }
+table.pj-grid td.pj { min-width: 2.6em; } th.pj-po { border-bottom: 3px solid var(--zone-po); } th.pj-pi { border-bottom: 3px solid var(--zone-pi); }
+svg.chart .tr-bar { fill: var(--accent); opacity: 0.8; } svg.chart .tr-bar.recon { opacity: 0.35; }
+svg.chart .mark:hover .tr-bar, svg.chart .mark:focus .tr-bar { opacity: 1; }
+svg.chart .tr-run { fill: none; stroke: var(--ink); stroke-width: 2; }
+.plink { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+.plink:hover { text-decoration: underline; }
+svg.chart .plink-svg { cursor: pointer; }
+dialog.pc { width: min(980px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 0; border: 1px solid var(--line);
+  border-radius: 14px; background: var(--bg); color: var(--ink); box-shadow: 0 10px 40px rgba(0,0,0,0.35); }
+dialog.pc::backdrop { background: rgba(0,0,0,0.45); }
+.pc-card { padding: 16px 20px 20px; }
+.pc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.pc-name { margin: 0; padding: 0; border: 0; font-size: 1.5rem; }
+.pc-close { font: inherit; font-size: 1.6rem; line-height: 1; background: none; border: 0; color: var(--ink-2); cursor: pointer;
+  padding: 2px 8px; border-radius: 8px; }
+.pc-close:hover { color: var(--ink); background: var(--surface); }
+.pc-tiles { grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); }
+.pc-tiles .tile-value { font-size: 1.3rem; }
+.pc-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+@media (max-width: 760px) { .pc-grid { grid-template-columns: 1fr; } }
+.pc-sec h3 { margin: 16px 0 8px; }
+.pc-sec-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pc-sec-head h3 { margin: 16px 0 8px; }
+.pc-ranks { display: grid; gap: 4px; }
+.pc-rank { display: grid; grid-template-columns: 7.5em 1fr 2.2em 3.4em; align-items: center; gap: 8px; font-size: 0.86rem; }
+.pc-rank-num { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.pc-rank-val { text-align: right; font-variant-numeric: tabular-nums; }
+.pc-bar { height: 10px; background: var(--surface); border-radius: 5px; overflow: hidden; }
+.pc-bar span { display: block; height: 100%; background: var(--base); border-radius: 5px; }
+.pc-bar span.good { background: var(--up); } .pc-bar span.bad { background: var(--down); }
+.pc-note { font-size: 0.8rem; }
+.pc-court svg.court { max-width: 460px; }
+svg.chart .pc-gbar.w { fill: var(--up); opacity: 0.75; } svg.chart .pc-gbar.l { fill: var(--down); opacity: 0.75; }
+svg.chart .pc-roll { fill: none; stroke: var(--ink); stroke-width: 2; }
+svg.chart .mark:hover .pc-gbar, svg.chart .mark:focus .pc-gbar { opacity: 1; }
+@media (max-width: 600px) {
+  .pc-card { padding: 12px 12px 16px; }
+  .pc-tiles { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .pc-tiles .tile { padding: 6px 8px; } .pc-tiles .tile-value { font-size: 1.05rem; }
+  .pc-tiles .tile-label { font-size: 0.66rem; } .pc-tiles .tile-sub { display: none; }
+}
+.pc-log { font-size: 0.84rem; } .pc-log th, .pc-log td { padding: 4px 7px; }
+
 @media (max-width: 600px) {
   body { font-size: 14px; }
   h1 { font-size: 1.4rem; }
@@ -421,8 +498,27 @@ table.simbox td:first-child { white-space: nowrap; }
 """
 
 JS = """\
-// Tooltips for chart marks (hover, keyboard focus, tap) and click-to-sort tables.
+// Tooltips for chart marks (hover, keyboard focus, tap), click-to-sort tables and the light / dark switch.
 (function () {
+  const root = document.documentElement;
+  const dark = window.matchMedia('(prefers-color-scheme: dark)');
+  function isDark() {
+    const t = root.getAttribute('data-theme');
+    return t ? t === 'dark' : dark.matches;
+  }
+  const switches = document.querySelectorAll('.theme-switch');
+  function sync() { switches.forEach(function (b) { b.setAttribute('aria-checked', isDark() ? 'true' : 'false'); }); }
+  switches.forEach(function (b) {
+    b.addEventListener('click', function () {
+      const next = isDark() ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      try { localStorage.setItem('elstats-theme', next); } catch (e) {}
+      sync();
+    });
+  });
+  if (dark.addEventListener) dark.addEventListener('change', sync);
+  sync();
+
   const tip = document.getElementById('tip');
   function show(el, x, y) {
     tip.textContent = el.getAttribute('data-tip');

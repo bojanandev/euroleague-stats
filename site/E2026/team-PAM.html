@@ -4,18 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Valencia player stats · EuroLeague 2026-27</title>
-<link rel="stylesheet" href="../assets/site.css">
-<script defer src="../assets/site.js"></script>
+<script>try{var t=localStorage.getItem('elstats-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/site.css?v=178005236b">
+<script defer src="../assets/site.js?v=178005236b"></script>
 </head>
 <body>
 
-<div class="site-bar"><a class="site-name" href="../index.html">EuroLeague stats</a><nav class="tabs" aria-label="Sections"><a href="../index.html">Standings</a><a href="../E2026/clubs.html" aria-current="page">Teams</a><a href="../E2026/players.html">Player stats</a><a href="../E2026/teams.html">Team stats</a><a href="../E2026/shots.html">Shot chart</a><a href="../rounds.html">Round reports</a><a href="../E2026/predictions.html">Predictions</a><a href="../E2026/simulation.html">Simulation</a></nav></div>
+<div class="site-bar"><a class="site-name" href="../index.html">EuroLeague stats</a><nav class="tabs" aria-label="Sections"><a href="../index.html">Standings</a><a href="../E2026/clubs.html" aria-current="page">Teams</a><a href="../E2026/players.html">Player stats</a><a href="../E2026/teams.html">Team stats</a><a href="../E2026/shots.html">Shot chart</a><a href="../rounds.html">Round reports</a><a href="../E2026/predictions.html">Predictions</a><a href="../E2026/projections.html">Projections</a></nav><button type="button" class="theme-switch" role="switch" aria-checked="false" aria-label="Dark mode" title="Dark mode"><span class="theme-icon" aria-hidden="true">☀</span><span class="theme-track" aria-hidden="true"><span class="theme-knob"></span></span><span class="theme-icon" aria-hidden="true">☾</span></button></div>
 <header class="page-head">
   <nav class="crumbs"><a href="clubs.html">← All teams</a></nav>
   <h1>Valencia <span class="muted">2026-27</span></h1>
   <p class="meta">#3 after round 15 · 11–4 · home 5-3, away 6-1 · pace 76.5 (#4) <span class="form"><i class="res w">W</i><i class="res w">W</i><i class="res w">W</i><i class="res l">L</i><i class="res w">W</i></span></p>
   <div class="ranks"><div class="rk good"><span class="rk-label">Offense</span><span class="rk-num">#2</span><span class="rk-val">120.1</span></div><div class="rk "><span class="rk-label">Defense</span><span class="rk-num">#6</span><span class="rk-val">111.7</span></div><div class="rk good"><span class="rk-label">Net</span><span class="rk-num">#4</span><span class="rk-val">+8.4</span></div></div>
-  <nav class="subtabs" aria-label="Team sections"><a href="team-PAM.html" aria-current="page">Player stats</a><a href="team-PAM-shots.html">Shot chart</a></nav>
+  <nav class="subtabs" aria-label="Team sections"><a href="team-PAM.html" aria-current="page">Player stats</a><a href="team-PAM-shots.html">Shot chart</a><a href="team-PAM-lineups.html">Lineups</a></nav>
 </header>
 <main data-team="PAM">
 <section id="table">
@@ -82,7 +83,8 @@
   selected games. Built from the official EuroLeague box scores by <code>python -m elstats refresh</code>.</p>
 </footer>
 <script defer src="data/players.js"></script>
-<script defer src="../assets/players.js"></script>
+<script defer src="../assets/players.js?v=178005236b"></script>
+<script defer src="../assets/playercard.js?v=178005236b"></script>
 <div id="tip" role="tooltip" hidden></div>
 </body>
 </html>

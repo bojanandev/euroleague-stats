@@ -4,6 +4,7 @@
   'use strict';
   // season pages embed their rows; team pages load the season's shared data file (data/players.js)
   const D = window.EL_PLAYER_DATA || JSON.parse(document.getElementById('player-data').textContent);
+  window.EL_PLAYER_DATA = D;  // shared with the player card (assets/playercard.js)
   // a team page fixes the team (<main data-team="CODE">); its Team filter stays hidden
   const FIXED = (document.querySelector('main[data-team]') || { dataset: {} }).dataset.team;
   const C = {};
@@ -166,7 +167,10 @@
       if (i >= state.shown) return;
       const tr = body.insertRow();
       const n = tr.insertCell(); n.textContent = i + 1; n.className = 'num muted';
-      tr.insertCell().textContent = D.players[S.p];
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'plink'; b.dataset.p = S.p; b.textContent = D.players[S.p];
+      b.title = 'Open ' + D.players[S.p] + '\u2019s player card';
+      tr.insertCell().appendChild(b);
       tr.insertCell().textContent = team;
       cols.forEach(function (c) { const td = tr.insertCell(); td.className = 'num'; td.textContent = text(S, c); });
     });
@@ -234,8 +238,8 @@
     });
     top.forEach(function (q, i) {
       const y = mt + rowH * (i + 0.5);
-      const g = el('g', { class: 'mark row', tabindex: '0', 'data-tip': D.players[q.S.p] + ' (' + q.S.teams.map(tshort).join(' / ') +
-        '): ' + f1(q.v, d) + ' · ' + q.S.g + ' games, ' + clock(q.S.min / q.S.g) + ' per game' });
+      const g = el('g', { class: 'mark row plink-svg', tabindex: '0', 'data-p': q.S.p, 'data-tip': D.players[q.S.p] + ' (' + q.S.teams.map(tshort).join(' / ') +
+        '): ' + f1(q.v, d) + ' · ' + q.S.g + ' games, ' + clock(q.S.min / q.S.g) + ' per game. Click for the player card.' });
       g.appendChild(el('rect', { class: 'hit', x: 0, y: y - rowH / 2, width: w, height: rowH }));
       g.appendChild(el('text', { class: 'name', x: ml - 10, y: y, 'text-anchor': 'end', dy: '0.32em' },
         (i + 1) + '. ' + D.players[q.S.p]));
@@ -278,7 +282,7 @@
       labelled = by('x').concat(by('y').filter(function (q) { return by('x').indexOf(q) < 0; }));
     }
     pts.sort(function (a, b) { return hit(a) - hit(b); }).forEach(function (q) {
-      const g = el('g', { class: 'mark', tabindex: '0', 'data-tip': D.players[q.S.p] + ' (' + q.S.teams.map(tshort).join(' / ') +
+      const g = el('g', { class: 'mark plink-svg', tabindex: '0', 'data-p': q.S.p, 'data-tip': D.players[q.S.p] + ' (' + q.S.teams.map(tshort).join(' / ') +
         '): USG ' + f1(q.x) + '%, TS ' + f1(q.y) + '%, ' + f1(q.S.pts / q.S.g) + ' pts per game' });
       g.appendChild(el('circle', { class: 'hit', cx: sx(q.x), cy: sy(q.y), r: 9 }));
       g.appendChild(el('circle', { class: 'dot' + (hit(q) ? ' hi' : ''), cx: sx(q.x), cy: sy(q.y), r: hit(q) ? 6 : 4 }));

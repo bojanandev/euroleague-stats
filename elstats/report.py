@@ -14,6 +14,7 @@ Everything is read from the processed tables, so the report needs no network.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 from functools import lru_cache
 from html import escape
@@ -189,7 +190,7 @@ def has_games_ahead(season: str) -> bool:
 
 def tabs(active: str, *, up: str = "", season: str | None = None) -> str:
     """Site-wide tab bar: Standings, Teams, Player stats, Team stats, Shot chart, Round reports, and
-    Predictions and Simulation while the latest season has games ahead.
+    Predictions and Projections while the latest season has games ahead.
 
     ``up`` is the path back to the site root ("" or "../"). Season pages link to the same
     season's other tabs; the latest season's standings live at the home page (index.html).
@@ -204,10 +205,23 @@ def tabs(active: str, *, up: str = "", season: str | None = None) -> str:
              ("Shot chart", f"{up}{season}/shots.html"),
              ("Round reports", f"{up}rounds.html" + (f"#{season}" if season != latest else ""))]
     if latest and has_games_ahead(latest):  # the next round, always the latest season's
-        items += [("Predictions", f"{up}{latest}/predictions.html"), ("Simulation", f"{up}{latest}/simulation.html")]
+        items += [("Predictions", f"{up}{latest}/predictions.html"),
+                  ("Projections", f"{up}{latest}/projections.html")]
+    elif latest:  # season over: the tab keeps the prediction tracker
+        items += [("Predictions", f"{up}{latest}/tracker.html")]
     links = "".join(f'<a href="{h}"{' aria-current="page"' if t == active else ""}>{t}</a>' for t, h in items)
     return (f'<div class="site-bar"><a class="site-name" href="{up}index.html">EuroLeague stats</a>'
-            f'<nav class="tabs" aria-label="Sections">{links}</nav></div>')
+            f'<nav class="tabs" aria-label="Sections">{links}</nav>{THEME_SWITCH}</div>')
+
+
+# Light / dark switch, top right of the site bar. site.js wires it up; the inline script in page()
+# applies a saved choice before the first paint. Without a saved choice the page follows the system.
+THEME_SWITCH = ('<button type="button" class="theme-switch" role="switch" aria-checked="false" '
+                'aria-label="Dark mode" title="Dark mode"><span class="theme-icon" aria-hidden="true">☀</span>'
+                '<span class="theme-track" aria-hidden="true"><span class="theme-knob"></span></span>'
+                '<span class="theme-icon" aria-hidden="true">☾</span></button>')
+THEME_BOOT = ("<script>try{var t=localStorage.getItem('elstats-theme');"
+              "if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>")
 
 
 def _section(id_: str, title: str, *body: str) -> str:
@@ -554,12 +568,13 @@ def render_round(season: str, rnd: int, phase: str = "RS", nav: dict | None = No
 
 def page(title: str, body: str, depth: int = 0) -> str:
     up = "../" * depth
-    return f"""<!doctype html>
+    html = f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{escape(title)}</title>
+{THEME_BOOT}
 <link rel="stylesheet" href="{up}assets/site.css">
 <script defer src="{up}assets/site.js"></script>
 </head>
@@ -569,3 +584,18 @@ def page(title: str, body: str, depth: int = 0) -> str:
 </body>
 </html>
 """
+    return re.sub(r'(assets/[\w-]+\.(?:css|js))"', rf'\1?v={asset_version()}"', html)
+
+
+@lru_cache(maxsize=1)
+def asset_version() -> str:
+    """Short hash of the shared CSS and scripts. Asset links carry it as ``?v=``, so a browser that
+    cached an older site.css / site.js (GitHub Pages lets them be cached for 10 minutes) fetches the
+    new ones as soon as the pages change."""
+    import hashlib
+    from pathlib import Path
+    from . import site
+    h = hashlib.sha256((site.CSS + site.JS).encode())
+    for f in sorted((Path(__file__).parent / "assets").glob("*.js")):
+        h.update(f.read_bytes())
+    return h.hexdigest()[:10]

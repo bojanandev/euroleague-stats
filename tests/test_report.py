@@ -130,7 +130,7 @@ def test_standings_page(tmp_path: Path):
     S.build_index(tmp_path)
     home = (tmp_path / "index.html").read_text()
     # home page = latest season's standings, tabs in order Standings, Team stats, Round reports
-    assert "EuroLeague 2026-27 standings" in home and 'src="assets/standings.js"' in home
+    assert "EuroLeague 2026-27 standings" in home and 'src="assets/standings.js?v=' in home
     tabs = home.split('class="tabs"')[1].split("</nav>")[0]
     assert tabs.index("Standings") < tabs.index("Team stats") < tabs.index("Round reports")
     assert 'href="rounds.html"' in tabs and 'aria-current="page">Standings' in tabs
