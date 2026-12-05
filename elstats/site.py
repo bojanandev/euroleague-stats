@@ -8,6 +8,10 @@
     site/<season>/standings.html       standings by round, splits and race chart (see standings.py)
     site/<season>/players.html         player stats: table, leaders and usage chart (see players.py)
     site/<season>/shots.html           shot chart: hot spots, zones or every shot, by team (see shots.py)
+    site/<season>/clubs.html           Teams: team cards in standings order, linking to each team's page
+    site/<season>/team-<CODE>[-shots].html   one team's player stats and shot chart tabs (see clubs.py)
+    site/<season>/data/*.js            player and shot rows shared by the team pages
+    site/<season>/predictions.html     the next round: win chances, key matchups (see predictions.py)
     site/assets/site.css, site.js      shared styling, tooltips and table sorting
     site/assets/{standings,players,teams,shots}.js   the season pages' tables and charts
 
@@ -23,7 +27,9 @@ from html import escape
 from pathlib import Path
 
 from . import report as R
+from . import clubs as CL
 from . import players as PL
+from . import predictions as PR
 from . import shots as SH
 from . import standings as ST
 from . import teams as T
@@ -72,7 +78,7 @@ SEASON_PAGES = {"standings.html": ST.render_standings, "players.html": PL.render
 
 
 def build_season_pages(seasons: list[str] | None = None, site_dir: Path | None = None) -> list[Path]:
-    """Write the standings, player stats, team stats and shot chart pages for each season (default: every season on disk)."""
+    """Write the standings, Teams (with every team's page), player stats, team stats and shot chart pages for each season (default: every season on disk)."""
     site_dir = site_dir or SITE_DIR
     on_disk = R.available_seasons()
     written = []
@@ -83,6 +89,16 @@ def build_season_pages(seasons: list[str] | None = None, site_dir: Path | None =
             out.write_text(render(season, on_disk))
             written.append(out)
             log.info("wrote %s", out)
+        written += CL.build(season, on_disk, site_dir)
+        if season == on_disk[-1]:  # the next round's predictions, latest season only
+            for name, render in (("predictions.html", PR.render_predictions),):
+                out = site_dir / season / name
+                html = render(season, on_disk)
+                if html is None:
+                    out.unlink(missing_ok=True)
+                    continue
+                out.write_text(html)
+                written.append(out)
     write_assets(site_dir)
     return written
 
@@ -344,6 +360,51 @@ svg.race .line:hover .dot { fill: var(--ink); opacity: 1; }
 svg.race .name { fill: var(--ink-2); font-size: 11px; }
 svg.race .name.strong { fill: var(--ink); font-weight: 600; }
 svg.chart .halo { paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
+
+.team-cards { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); margin-top: 12px; }
+.tcard-head { display: flex; align-items: baseline; gap: 8px; }
+.tcard-head .card-title { flex: 1; }
+.tcard-rec { font-variant-numeric: tabular-nums; font-weight: 600; }
+.tcard-foot { margin-top: 8px; min-height: 1.2em; }
+.ranks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.page-head .ranks { max-width: 420px; margin: 12px 0; }
+.rk { background: var(--bg); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column;
+  border-left: 3px solid var(--line); }
+.rk.good { border-left-color: var(--up); } .rk.bad { border-left-color: var(--down); }
+.rk-label { font-size: 0.72rem; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.04em; }
+.rk-num { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.rk.good .rk-num { color: var(--up); } .rk.bad .rk-num { color: var(--down); }
+.rk-val { font-size: 0.78rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.page-head .rk { background: var(--surface); }
+.sw.good { background: var(--up); border-radius: 2px; } .sw.bad { background: var(--down); border-radius: 2px; }
+.subtabs { display: flex; gap: 4px; margin: 16px 0 0; border-bottom: 1px solid var(--line); }
+.subtabs a { padding: 8px 14px; text-decoration: none; color: var(--ink-2); font-weight: 600; font-size: 0.92rem;
+  border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.subtabs a:hover { color: var(--ink); }
+.subtabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+h1 .muted { font-weight: 400; }
+main[data-team] > section:first-child > h2:first-child { border-top: 0; margin-top: 16px; }
+
+.pcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 14px; }
+@media (max-width: 560px) { .pcards { grid-template-columns: 1fr; } }
+.pcard { background: var(--surface); border-radius: 12px; padding: 12px 14px; }
+.pcard-head { font-size: 0.8rem; }
+.pteams { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-top: 6px; }
+.pteam { display: flex; align-items: baseline; gap: 8px; color: var(--ink-2); }
+.pteam.right { justify-content: flex-end; }
+.pteam .pname { font-weight: 650; font-size: 1.05rem; }
+.pteam.fav { color: var(--ink); } .pteam.fav .ppct { color: var(--accent); }
+.ppct { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 1.05rem; }
+.pscore { font-variant-numeric: tabular-nums; color: var(--ink-2); font-weight: 600; }
+.pbar { height: 8px; border-radius: 4px; background: var(--down); overflow: hidden; margin: 6px 0 8px; opacity: 0.85; }
+.pbar span { display: block; height: 100%; background: var(--accent); }
+.pverdict { font-size: 0.88rem; }
+.pkey { font-size: 0.88rem; background: var(--bg); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+.pkey .k { display: block; font-size: 0.72rem; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.04em; }
+.rk-inline { font-weight: 700; }
+.ptable { font-size: 0.84rem; } .ptable th, .ptable td { padding: 5px 6px; white-space: normal; }
+.ptable tbody th { text-transform: none; font-size: 0.8rem; }
+.ptable td.num { text-align: left; }
 
 @media (max-width: 600px) {
   body { font-size: 14px; }

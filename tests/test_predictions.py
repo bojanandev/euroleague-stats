@@ -1,0 +1,45 @@
+"""Game model and predictions page on the committed tables."""
+import math
+
+import numpy as np
+import pandas as pd
+
+from elstats import model as M
+from elstats import predictions as PR
+from elstats import report as R
+
+
+def _profiles():
+    games = M.upcoming("E2026")
+    return games, M.profiles(M.team_games(["E2025", "E2026"]), "E2026", M.cutoff(games))
+
+
+def test_profiles_use_only_earlier_games():
+    games, prof = _profiles()
+    assert len(prof.teams) == 20
+    played = R.load("games", "E2026")
+    before = played[played["played"] & (pd.to_datetime(played["utc_date"], utc=True) < M.cutoff(games))]
+    for code, t in prof.teams.items():
+        assert t["games"] == ((before["home_code"] == code) | (before["away_code"] == code)).sum()
+    assert 60 < prof.league["pace"] < 85 and 100 < prof.league["ortg"] < 130
+
+
+def test_matchup_is_symmetric_on_neutral_court_and_home_edge():
+    _, prof = _profiles()
+    a, b = sorted(prof.teams)[:2]
+    m1, m2 = M.matchup(prof, a, b, neutral=True), M.matchup(prof, b, a, neutral=True)
+    assert math.isclose(m1.p_home, 1 - m2.p_home) and math.isclose(m1.margin, -m2.margin)
+    assert M.matchup(prof, a, b).p_home > m1.p_home  # home court helps
+
+
+def test_backtest_beats_a_coin():
+    bt = PR.season_backtest("E2026")
+    assert len(bt) >= 100 and bt["hit"].mean() > 0.55
+
+
+def test_predictions_page():
+    html = PR.render_predictions("E2026", R.available_seasons())
+    games = M.upcoming("E2026")
+    assert f"Round {int(games['round'].iloc[0])} predictions" in html
+    assert html.count('class="pcard"') == len(games)
+    assert "Key matchup" in html and "Player to watch" in html

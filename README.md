@@ -132,8 +132,8 @@ python -m pytest
 
 ## Season pages: standings and team stats
 
-The site has five tabs: **Standings** (the home page, `site/index.html`, shows the latest
-season), **Player stats**, **Team stats**, **Shot chart** and **Round reports**
+The site has six tabs, plus Predictions while the season has games ahead: **Standings** (the home page,
+`site/index.html`, shows the latest season), **Teams**, **Player stats**, **Team stats**, **Shot chart** and **Round reports**
 (`site/rounds.html`). Each season has a standings page (`site/<season>/standings.html`), a player
 stats page (`players.html`), a team stats page (`teams.html`) and a shot chart (`shots.html`). `refresh` rebuilds the current season's
 pages; `python -m elstats pages` rebuilds every season.
@@ -148,6 +148,28 @@ Standings:
   results and ranked by wins, then point difference.
 - **Race chart**: every team's position after each round, with the top 4 or any team you pick
   highlighted.
+
+Teams (`clubs.html`):
+
+- Every team as a card in standings order, with its record, last 5 form and its offensive
+  (ORTG), defensive (DRTG) and net rating ranks from regular-season games. Top 4 and bottom 4
+  ranks are coloured.
+- A card opens the team's page (`team-<CODE>.html`): the same ranks, place, home / away record and
+  pace, and two tabs: **Player stats** (the player stats table and charts, fixed to the team and
+  showing every player who played for it) and **Shot chart** (`team-<CODE>-shots.html`, shots taken
+  or allowed). Both reuse the season pages' scripts and read the season's rows from
+  `site/<season>/data/players.js` and `shots.js`.
+
+Predictions (`predictions.html`, latest season only, the next round):
+
+- For every game: predicted winner and win chance, expected score and pace, home court edge, last
+  5 form and net rating, ORTG / DRTG / pace / 3PA rate with ranks, the **key matchup** (the
+  four-factor edge that moves the expected score most, e.g. one team's offensive rebounding against
+  the other's defensive rebounding) and a player to watch per team (best PIR over his last 5).
+- The model (`elstats/model.py`): recency-weighted team profiles (plus last season's as a fading
+  prior), expected points per 100 blending ratings with the four-factor style matchup, a home edge,
+  and a normal margin. A **Model record** section shows how it did this season and last round,
+  each game predicted only from the games before it.
 
 Player stats:
 

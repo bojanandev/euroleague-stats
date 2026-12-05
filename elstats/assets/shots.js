@@ -3,7 +3,10 @@
 // basket at 0,0, y towards half court).
 (function () {
   'use strict';
-  const D = JSON.parse(document.getElementById('shot-data').textContent);
+  // season pages embed their shots; team pages load the season's shared data file (data/shots.js)
+  const D = window.EL_SHOT_DATA || JSON.parse(document.getElementById('shot-data').textContent);
+  // a team page fixes the team (<main data-team="CODE">); its Team filter stays hidden
+  const FIXED = (document.querySelector('main[data-team]') || { dataset: {} }).dataset.team;
   const S = D.cols, N = S.x.length;
   const NS = 'http://www.w3.org/2000/svg';
   const $ = function (id) { return document.getElementById(id); };
@@ -438,6 +441,11 @@
     });
   }
   seg('view'); seg('side');
+  if (FIXED) {
+    state.team = D.teams.findIndex(function (t) { return t[0] === FIXED; });
+    $('f-team').value = String(state.team);
+    fillPlayers();
+  }
   syncPlayer();
   // the Filters section always starts collapsed; drop the open/closed state older versions remembered
   try { localStorage.removeItem('el-shot-filters'); } catch (e) { /* storage unavailable */ }

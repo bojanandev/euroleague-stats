@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anadolu Efes player stats · EuroLeague 2026-27</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script defer src="../assets/site.js"></script>
+</head>
+<body>
+
+<div class="site-bar"><a class="site-name" href="../index.html">EuroLeague stats</a><nav class="tabs" aria-label="Sections"><a href="../index.html">Standings</a><a href="../E2026/clubs.html" aria-current="page">Teams</a><a href="../E2026/players.html">Player stats</a><a href="../E2026/teams.html">Team stats</a><a href="../E2026/shots.html">Shot chart</a><a href="../rounds.html">Round reports</a><a href="../E2026/predictions.html">Predictions</a></nav></div>
+<header class="page-head">
+  <nav class="crumbs"><a href="clubs.html">← All teams</a></nav>
+  <h1>Anadolu Efes <span class="muted">2026-27</span></h1>
+  <p class="meta">#13 after round 15 · 6–9 · home 5-3, away 1-6 · pace 76.0 (#7) <span class="form"><i class="res w">W</i><i class="res l">L</i><i class="res w">W</i><i class="res l">L</i><i class="res l">L</i></span></p>
+  <div class="ranks"><div class="rk "><span class="rk-label">Offense</span><span class="rk-num">#14</span><span class="rk-val">112.8</span></div><div class="rk "><span class="rk-label">Defense</span><span class="rk-num">#7</span><span class="rk-val">113.0</span></div><div class="rk "><span class="rk-label">Net</span><span class="rk-num">#11</span><span class="rk-val">−0.2</span></div></div>
+  <nav class="subtabs" aria-label="Team sections"><a href="team-IST.html" aria-current="page">Player stats</a><a href="team-IST-shots.html">Shot chart</a></nav>
+</header>
+<main data-team="IST">
+<section id="table">
+  <h2>Player table</h2>
+  <details class="filters" id="filters">
+  <summary><span class="filters-title">Filters</span> <span class="muted" id="filter-summary"></span></summary>
+  <div class="controls">
+    <label>Season <select id="season-pick"><option value="../E2026/team-IST.html" selected>2026-27</option><option value="../E2025/team-IST.html">2025-26</option><option value="../E2024/team-IST.html">2024-25</option><option value="../E2023/team-IST.html">2023-24</option></select></label>
+    <label>Phase <select id="f-phase"></select></label>
+    <label hidden>Team <select id="f-team"><option value="">All teams</option></select></label>
+    <label>Games <select id="f-split">
+      <option value="all">All games</option><option value="home">Home</option><option value="away">Away</option>
+      <option value="won">Wins</option><option value="lost">Losses</option>
+      <option value="last5">Last 5</option><option value="last10">Last 10</option></select></label>
+  </div>
+  <div class="controls">
+    <label>Min. games <input type="number" id="f-games" min="0" step="1" inputmode="numeric"></label>
+    <label>Min. minutes per game <input type="number" id="f-mins" min="0" step="1" value="10" inputmode="numeric"></label>
+    <label>Find <input type="search" id="f-name" placeholder="Player name"></label>
+  </div>
+  </details>
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Table view">
+      <button type="button" data-view="basic" aria-pressed="true">Basic</button>
+      <button type="button" data-view="shooting" aria-pressed="false">Shooting</button>
+      <button type="button" data-view="advanced" aria-pressed="false">Advanced</button>
+    </div>
+    <div class="seg" role="group" aria-label="Units" id="unit-seg">
+      <button type="button" data-unit="game" aria-pressed="true">Per game</button>
+      <button type="button" data-unit="total" aria-pressed="false">Totals</button>
+      <button type="button" data-unit="per40" aria-pressed="false">Per 40 min.</button>
+    </div>
+    <button type="button" class="link-btn" id="csv">Download CSV</button>
+  </div>
+  <p class="muted" id="table-note"></p>
+  <div class="table-wrap"><table class="tsort" id="player-table"></table></div>
+  <p><button type="button" class="link-btn" id="more" hidden>Show more</button></p>
+</section>
+<section id="charts">
+  <h2>Charts</h2>
+  <div class="controls">
+    <label>Leaders in <select id="c-stat"></select></label>
+    <label>Show <select id="c-n"><option>10</option><option selected>20</option><option>30</option></select></label>
+  </div>
+  <figure>
+    <h3 id="c-title"></h3>
+    <div id="leaders"></div>
+    <figcaption id="c-caption"></figcaption>
+  </figure>
+  <figure>
+    <h3>Usage and efficiency</h3>
+    <div id="scatter"></div>
+    <figcaption>Each dot is a player who passes the filters above. Right means more of his team's possessions used
+    while on court, higher means more efficient scoring. Dashed lines are averages of the players shown.
+    Players found with the search box are highlighted.</figcaption>
+  </figure>
+</section>
+<noscript><p>This page needs JavaScript to build its tables and charts.</p></noscript>
+</main>
+<footer>
+  <p>PIR is the EuroLeague's performance index rating. USG% = share of team possessions a player used while
+  on court: (FGA + 0.44 × FTA + TOV) ÷ the team's total while he played. TS% = PTS ÷ (2 × (FGA + 0.44 × FTA)).
+  eFG% = (FGM + 0.5 × 3PM) ÷ FGA. FT rate = FTA per 100 FGA. All rates come from summed totals over the
+  selected games. Built from the official EuroLeague box scores by <code>python -m elstats refresh</code>.</p>
+</footer>
+<script defer src="data/players.js"></script>
+<script defer src="../assets/players.js"></script>
+<div id="tip" role="tooltip" hidden></div>
+</body>
+</html>

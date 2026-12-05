@@ -66,7 +66,17 @@ def render_players(season: str, seasons: list[str]) -> str:
   <p class="meta">{len(data["players"])} players · through {escape(data["last"])}</p>
   <nav class="toc"><a href="#table">Table</a><a href="#charts">Charts</a></nav>
 </header>
-<main>
+{main_html(opts)}
+<script type="application/json" id="player-data">{blob}</script>
+<script defer src="../assets/players.js"></script>"""
+    return R.page(f"Player stats · EuroLeague {R.season_label(season)}", body, depth=1)
+
+
+def main_html(opts: str, team: str | None = None) -> str:
+    """The page's controls, table and charts. ``team`` (a team page) fixes the team and hides its filter."""
+    hide = " hidden" if team else ""
+    attr = f' data-team="{escape(team)}"' if team else ""
+    return f"""<main{attr}>
 <section id="table">
   <h2>Player table</h2>
   <details class="filters" id="filters">
@@ -74,7 +84,7 @@ def render_players(season: str, seasons: list[str]) -> str:
   <div class="controls">
     <label>Season <select id="season-pick">{opts}</select></label>
     <label>Phase <select id="f-phase"></select></label>
-    <label>Team <select id="f-team"><option value="">All teams</option></select></label>
+    <label{hide}>Team <select id="f-team"><option value="">All teams</option></select></label>
     <label>Games <select id="f-split">
       <option value="all">All games</option><option value="home">Home</option><option value="away">Away</option>
       <option value="won">Wins</option><option value="lost">Losses</option>
@@ -129,7 +139,10 @@ def render_players(season: str, seasons: list[str]) -> str:
   on court: (FGA + 0.44 × FTA + TOV) ÷ the team's total while he played. TS% = PTS ÷ (2 × (FGA + 0.44 × FTA)).
   eFG% = (FGM + 0.5 × 3PM) ÷ FGA. FT rate = FTA per 100 FGA. All rates come from summed totals over the
   selected games. Built from the official EuroLeague box scores by <code>python -m elstats refresh</code>.</p>
-</footer>
-<script type="application/json" id="player-data">{blob}</script>
-<script defer src="../assets/players.js"></script>"""
-    return R.page(f"Player stats · EuroLeague {R.season_label(season)}", body, depth=1)
+</footer>"""
+
+
+def write_data(season: str, path) -> None:
+    """The season's rows as a script for team pages: ``window.EL_PLAYER_DATA = {...}``."""
+    blob = json.dumps(player_game_rows(season), separators=(",", ":")).replace("</", "<\\/")
+    path.write_text("window.EL_PLAYER_DATA = " + blob + ";\n")

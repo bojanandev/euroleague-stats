@@ -71,10 +71,20 @@ def render_shots(season: str, seasons: list[str]) -> str:
   <h1>EuroLeague {R.season_label(season)} shot chart</h1>
   <p class="meta">{n:,} field-goal attempts with court location · through {escape(data["last"])}</p>
 </header>
-<main>
+{main_html(opts)}
+<script type="application/json" id="shot-data">{blob}</script>
+<script defer src="../assets/shots.js"></script>"""
+    return R.page(f"Shot chart · EuroLeague {R.season_label(season)}", body, depth=1)
+
+
+def main_html(opts: str, team: str | None = None) -> str:
+    """The page's controls, table and charts. ``team`` (a team page) fixes the team and hides its filter."""
+    hide = " hidden" if team else ""
+    attr = f' data-team="{escape(team)}"' if team else ""
+    return f"""<main{attr}>
 <section id="chart">
   <div class="controls">
-    <label>Team <select id="f-team"><option value="-1">All teams</option></select></label>
+    <label{hide}>Team <select id="f-team"><option value="-1">All teams</option></select></label>
     <div class="seg" role="group" aria-label="Whose shots" id="side-seg">
       <button type="button" data-side="off" aria-pressed="true">Shots taken</button>
       <button type="button" data-side="def" aria-pressed="false">Shots allowed</button>
@@ -125,7 +135,10 @@ def render_shots(season: str, seasons: list[str]) -> str:
   Zones: restricted area (within 1.25 m of the basket), rest of the paint, mid-range (baseline, wings, top),
   corner threes and above-the-break threes (wings, top). Built from the official EuroLeague shot data by
   <code>python -m elstats refresh</code>.</p>
-</footer>
-<script type="application/json" id="shot-data">{blob}</script>
-<script defer src="../assets/shots.js"></script>"""
-    return R.page(f"Shot chart · EuroLeague {R.season_label(season)}", body, depth=1)
+</footer>"""
+
+
+def write_data(season: str, path) -> None:
+    """The season's rows as a script for team pages: ``window.EL_SHOT_DATA = {...}``."""
+    blob = json.dumps(shot_data(season), separators=(",", ":")).replace("</", "<\\/")
+    path.write_text("window.EL_SHOT_DATA = " + blob + ";\n")
