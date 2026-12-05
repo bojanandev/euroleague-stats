@@ -25,6 +25,10 @@
   ((D.rapm || {}).rows || []).forEach(function (r) { RAPM[r[0]] = r.slice(1); });
   const HAS_RAPM = !!(D.rapm && D.rapm.rows && D.rapm.rows.length);
   const rp = function (S, i) { const r = RAPM[S.p]; return r ? r[i] : NaN; };
+  // on/off: each team's whole game [game, team, points, allowed, possessions], keyed by game and team
+  const ON = C.oposs !== undefined && D.teamgames;
+  const TG = {};
+  (D.teamgames || []).forEach(function (t) { TG[t[0] * 1000 + t[1]] = t; });
   const NS = 'http://www.w3.org/2000/svg';
   const $ = function (id) { return document.getElementById(id); };
   const tshort = function (i) { return D.teams[i][1]; };
@@ -55,13 +59,15 @@
     rows.forEach(function (r) {
       let S = by[r[C.p]];
       if (!S) {
-        S = by[r[C.p]] = { p: r[C.p], g: 0, gs: 0, cgp: 0, cw: 0, teams: [] };
+        S = by[r[C.p]] = { p: r[C.p], g: 0, gs: 0, cgp: 0, cw: 0, tpts: 0, topp: 0, tposs: 0, teams: [] };
         SUM.forEach(function (k) { S[k] = 0; });
       }
       S.g += 1; S.gs += r[C.start];
       if (C.cmin !== undefined && r[C.cmin] > 0) { S.cgp += 1; S.cw += r[C.won]; }  // played in clutch time
       if (S.teams.indexOf(r[C.t]) < 0) S.teams.push(r[C.t]);
       SUM.forEach(function (k) { S[k] += r[C[k]]; });
+      const tg = ON && TG[r[C.g] * 1000 + r[C.t]];
+      if (tg) { S.tpts += tg[2]; S.topp += tg[3]; S.tposs += tg[4]; }
     });
     return Object.keys(by).map(function (k) { return by[k]; });
   }
@@ -74,6 +80,8 @@
   let maxGames = 0;
   function defaultGames() { return Math.ceil(maxGames * 0.4); }  // regular contributors by default
   const div = function (a, b) { return b ? a / b : NaN; };
+  const OFF_MIN = 25;                       // fewest bench possessions for an off rating in the table
+  const SWING_ON = 150, SWING_OFF = 75;     // and for the swing leaders: on and off possessions
   function x(S, k) {
     switch (k) {
       case 'reb': return S.oreb + S.dreb;
@@ -82,6 +90,11 @@
       case 'creb': return S.coreb + S.cdreb;
       case 'cfgm': return S.cfg2m + S.cfg3m;
       case 'cfga': return S.cfg2a + S.cfg3a;
+      case 'afgm': return S.a2m + S.a3m;                        // assisted makes
+      case 'u2m': return S.fg2m - S.a2m;                        // unassisted makes
+      case 'u3m': return S.fg3m - S.a3m;
+      case 'ufgm': return S.fg2m + S.fg3m - S.a2m - S.a3m;
+      case 'ws': return S.ows + S.dws;
       default: return S[k];
     }
   }
@@ -105,6 +118,17 @@
     cftp: function (S) { return 100 * div(S.cftm, S.cfta); },
     cts: function (S) { return 100 * div(S.cpts, 2 * (x(S, 'cfga') + 0.44 * S.cfta)); },
     cwp: function (S) { return 100 * div(S.cw, S.cgp); },
+    ufgp: function (S) { return 100 * div(x(S, 'ufgm'), x(S, 'fgm')); },   // share of his makes that were unassisted
+    a2p: function (S) { return 100 * div(S.a2m, S.fg2m); },                // share of 2PM / 3PM that were assisted
+    a3p: function (S) { return 100 * div(S.a3m, S.fg3m); },
+    // on/off, per 100 possessions; the off side needs OFF_MIN possessions to say anything
+    onortg: function (S) { return 100 * div(S.opts, S.oposs); },
+    ondrtg: function (S) { return 100 * div(S.oopp, S.oposs); },
+    onnet: function (S) { return 100 * div(S.opts - S.oopp, S.oposs); },
+    offposs: function (S) { return S.tposs - S.oposs; },
+    offnet: function (S) { const p = S.tposs - S.oposs; return p < OFF_MIN ? NaN : 100 * div(S.tpts - S.opts - (S.topp - S.oopp), p); },
+    swing: function (S) { return M.onnet(S) - M.offnet(S); },
+    ws40: function (S) { return 40 * div(S.ows + S.dws, S.min); },
     orapm: function (S) { return rp(S, 0); },
     drapm: function (S) { return rp(S, 1); },
     rapm: function (S) { return rp(S, 2); },
@@ -142,6 +166,29 @@
       ['cblk', 'BLK', 'ccount'], ['cpm', '+/−', 'csigned', 'Plus-minus in clutch time']],
   };
   if (C.cmin === undefined) delete VIEWS.clutch;
+  // creation: who makes his own shot. Assisted = a teammate's assist was logged on the make
+  VIEWS.creation = COMMON.concat([['fgm', 'FGM', 'count'], ['afgm', 'AST\u2019D', 'count', 'Assisted field goals made'],
+    ['ufgm', 'UNAST', 'count', 'Unassisted field goals made: he created the shot himself'],
+    ['ufgp', 'UNAST%', 'pct', 'Share of his field goals made that were unassisted'],
+    ['fg2m', '2PM', 'count'], ['u2m', 'UNAST 2PM', 'count', 'Unassisted 2-pointers made'], ['a2p', 'AST\u2019D 2PM%', 'pct', 'Share of his 2-pointers made that were assisted'],
+    ['fg3m', '3PM', 'count'], ['u3m', 'UNAST 3PM', 'count', 'Unassisted 3-pointers made'], ['a3p', 'AST\u2019D 3PM%', 'pct', 'Share of his 3-pointers made that were assisted'],
+    ['ast', 'AST', 'count', 'Assists he gave']]);
+  if (C.a2m === undefined) delete VIEWS.creation;
+  // on/off: the team's net rating with him on the court and on the bench, over the selected games
+  VIEWS.onoff = COMMON.concat([['oposs', 'ON POSS', 'poss', 'Possessions played with him on the court'],
+    ['onortg', 'ON ORTG', 'rate', 'Team points scored per 100 possessions with him on the court'],
+    ['ondrtg', 'ON DRTG', 'rate', 'Team points allowed per 100 possessions with him on the court'],
+    ['onnet', 'ON NET', 'nsigned', 'Team net rating with him on the court'],
+    ['offposs', 'OFF POSS', 'poss', 'Possessions his team played with him on the bench (in the games he played)'],
+    ['offnet', 'OFF NET', 'nsigned', 'Team net rating with him on the bench, in the games he played'],
+    ['swing', 'SWING', 'nsigned', 'On/off swing: ON NET − OFF NET. How much better his team is with him on the court']]);
+  if (!ON) delete VIEWS.onoff;
+  // value: win shares, the wins he produced (Basketball-Reference's method, game by game)
+  VIEWS.value = COMMON.concat([['ows', 'OWS', 'ws', 'Offensive win shares'], ['dws', 'DWS', 'ws', 'Defensive win shares'],
+    ['ws', 'WS', 'ws', 'Win shares: wins he produced, offense plus defense'],
+    ['ws40', 'WS/40', 'ws40', 'Win shares per 40 minutes; 0.090 is about average'],
+    ['pts', 'PTS', 'count'], ['pir', 'PIR', 'count', 'Performance index rating']]);
+  if (C.ows === undefined) delete VIEWS.value;
   // impact: RAPM, per 100 possessions, fit on every stint of the season (the game filters don't change it)
   VIEWS.impact = COMMON.concat([['rposs', 'POSS', 'poss', 'Possessions he played this season (all games), the RAPM sample'],
     ['orapm', 'O-RAPM', 'nsigned', 'Points per 100 possessions he adds on offense, adjusted for teammates and opponents'],
@@ -175,6 +222,8 @@
     if (kind === 'cmin') return state.unit === 'total' ? f1(v, 0) : clock(v);
     if (col[0] === 'min') return state.unit === 'total' ? f1(v, 0) : clock(v);
     if (kind === 'ratio') return f1(v, 2);
+    if (kind === 'ws') return f1(v, state.unit === 'game' ? 3 : 2);
+    if (kind === 'ws40') return f1(v, 3);
     const d = state.unit === 'total' && /^c?(count|signed)$/.test(kind) ? 0 : 1;
     const t = f1(v, d);
     return /signed$/.test(kind) && v > 0 ? '+' + t : t;
@@ -189,7 +238,7 @@
     if (state.view === 'clutch') list = list.filter(clutchOk);
     const cols = VIEWS[state.view];
     if (!state.sort || !cols.some(function (c) { return c[0] === state.sort; })) {
-      state.sort = { basic: 'pts', shooting: 'fgm', advanced: 'usg', clutch: 'cpts', impact: 'rapm' }[state.view];
+      state.sort = { basic: 'pts', shooting: 'fgm', advanced: 'usg', clutch: 'cpts', creation: 'ufgm', onoff: 'swing', value: 'ws', impact: 'rapm' }[state.view];
       state.desc = true;
     }
     const sc = cols.find(function (c) { return c[0] === state.sort; });
@@ -249,8 +298,10 @@
         '), so the game filters change who is listed, not the numbers; +/− follows the unit. Click a column to sort.';
       return;
     }
+    const flat = state.view === 'advanced' || state.view === 'onoff';
     $('table-note').textContent = list.length + (list.length === 1 ? ' player' : ' players') + ' with at least ' + minGames + ' games and ' + state.mins +
-      ' minutes per game' + (state.view === 'advanced' ? '' : ', ' + unitTxt) + '. Click a column to sort.';
+      ' minutes per game' + (flat ? '' : ', ' + unitTxt) + '. ' + (state.view === 'onoff' ? 'Ratings are per 100 possessions over the games he ' +
+      'played; OFF NET needs ' + OFF_MIN + '+ bench possessions. ' : '') + 'Click a column to sort.';
   }
 
   // ---------------------------------------------------------------- charts
@@ -259,13 +310,15 @@
     ['oreb', 'Offensive rebounds', 'count'], ['fd', 'Fouls drawn', 'count'], ['pm', 'Plus-minus', 'signed'],
     ['ts', 'TS%', 'pct'], ['efg', 'eFG%', 'pct'], ['fg3p', '3P%', 'pct'], ['ftp', 'FT%', 'pct'],
     ['usg', 'USG%', 'pct'], ['asttov', 'Assist to turnover ratio', 'ratio'], ['pts40', 'Points per 40 minutes', 'rate'],
-    ['pir40', 'PIR per 40 minutes', 'rate']].concat(HAS_RAPM ? [['rapm', 'RAPM (whole season)', 'nsigned'],
+    ['pir40', 'PIR per 40 minutes', 'rate']].concat(C.a2m === undefined ? [] : [
+    ['ufgm', 'Unassisted field goals', 'count'], ['ufgp', 'Share of makes unassisted', 'pct']]).concat(ON ? [['swing', 'On/off swing (net rating)', 'nsigned'], ['onnet', 'On-court net rating', 'nsigned']] : []).concat(C.ows === undefined ? [] : [['ws', 'Win shares', 'ws'],
+    ['ws40', 'Win shares per 40 minutes', 'ws40']]).concat(HAS_RAPM ? [['rapm', 'RAPM (whole season)', 'nsigned'],
     ['orapm', 'Offensive RAPM (whole season)', 'nsigned'], ['drapm', 'Defensive RAPM (whole season)', 'nsigned']] : []).concat(C.cmin === undefined ? [] : [
     ['cpts', 'Clutch points', 'ccount'], ['cpm', 'Clutch plus-minus', 'csigned'], ['cts', 'Clutch TS%', 'pct'],
     ['cwp', 'Team win % in his clutch games', 'pct']]);
   // shooting leaders need volume: [attempt stat, per game, label]
   const VOLUME = { ts: ['fga', 3, 'FGA'], efg: ['fga', 3, 'FGA'], fg3p: ['fg3a', 2, '3PA'], ftp: ['fta', 1.5, 'FTA'],
-    usg: ['fga', 1, 'FGA'] };
+    usg: ['fga', 1, 'FGA'], ufgp: ['fgm', 2, 'FGM'] };
   function el(tag, attrs, txt) {
     const e = document.createElementNS(NS, tag);
     Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
@@ -284,7 +337,7 @@
     const w = document.createElement('div'); w.className = 'chart-wrap'; w.appendChild(svg); parent.appendChild(w);
   }
   function unitLabel(kind) {
-    if (!/^c?(count|signed)$/.test(kind)) return '';
+    if (!/^(c?(count|signed)|ws)$/.test(kind)) return '';
     return { game: ' per game', total: ' (totals)', per40: ' per 40 minutes' }[state.unit];
   }
   function renderLeaders(list) {
@@ -296,6 +349,8 @@
     if (isClutch) list = list.filter(clutchOk);
     if (L[0] === 'cts') list = list.filter(function (S) { return x(S, 'cfga') + S.cfta >= 10; });
     const isRapm = /rapm$/.test(L[0]);
+    const isOnOff = L[0] === 'swing' || L[0] === 'onnet';
+    if (isOnOff) list = list.filter(function (S) { return S.oposs >= SWING_ON && (L[0] === 'onnet' || M.offposs(S) >= SWING_OFF); });
     const pts = list.map(function (S) { return { S: S, v: value(S, col) }; }).filter(function (q) { return !isNaN(q.v); })
       .sort(function (a, b) { return b.v - a.v; });
     const avg = pts.length ? pts.reduce(function (a, q) { return a + q.v; }, 0) / pts.length : 0;
@@ -303,11 +358,13 @@
     $('c-title').textContent = L[1] + unitLabel(L[2]) + ': top ' + top.length;
     $('c-caption').textContent = (need ? 'Players with at least ' + need[1] + ' ' + need[2] + ' per game. ' : '') +
       (isClutch ? 'Players with ' + CLUTCH_GAMES + '+ games in clutch time' + (L[0] === 'cts' ? ' and 10+ clutch shots (FGA + FTA)' : '') +
-        '; per game means per clutch game. ' : '') + (isRapm ? 'Per 100 possessions, fit on the whole season (it does not follow the ' +
+        '; per game means per clutch game. ' : '') + (isOnOff ? 'Players with ' + SWING_ON + '+ possessions on the court' +
+        (L[0] === 'swing' ? ' and ' + SWING_OFF + '+ on the bench' : '') + ', per 100 possessions. ' : '') + (isRapm ? 'Per 100 possessions, fit on the whole season (it does not follow the ' +
         'game filters). ' : '') + 'Bars start at zero. The dashed line is the average of all ' + pts.length +
       ' players who pass the filters. Hover or tap a bar for details.';
     if (!top.length) { $('leaders').textContent = 'No players pass the filters.'; return; }
-    const d = L[2] === 'ratio' ? 2 : /^c?(count|signed)$/.test(L[2]) && state.unit === 'total' ? 0 : 1;
+    const d = L[2] === 'ratio' ? 2 : L[2] === 'ws40' ? 3 : L[2] === 'ws' ? (state.unit === 'game' ? 3 : 2) :
+      /^c?(count|signed)$/.test(L[2]) && state.unit === 'total' ? 0 : 1;
     const rowH = 24, ml = 210, mr = 56, mt = 8, mb = 30, w = 720, h = mt + mb + rowH * top.length;
     const lo = Math.min(0, top[top.length - 1].v, avg), hi = Math.max(top[0].v, avg, 0) || 1;
     const sx = function (v) { return ml + (v - lo) / (hi - lo) * (w - ml - mr); };
@@ -321,7 +378,8 @@
       const g = el('g', { class: 'mark row plink-svg', tabindex: '0', 'data-p': q.S.p, 'data-tip': D.players[q.S.p] + ' (' + q.S.teams.map(tshort).join(' / ') +
         '): ' + f1(q.v, d) + ' · ' + (isClutch ? q.S.cgp + ' clutch games, ' + clock(q.S.cmin / q.S.cgp) + ' clutch minutes per game, team ' +
         q.S.cw + '–' + (q.S.cgp - q.S.cw) : isRapm ? 'O ' + f1(M.orapm(q.S)) + ', D ' + f1(M.drapm(q.S)) + ', ' + f1(M.rposs(q.S), 0) +
-        ' possessions this season' : q.S.g + ' games, ' + clock(q.S.min / q.S.g) + ' per game') + '. Click for the player card.' });
+        ' possessions this season' : isOnOff ? 'on ' + (M.onnet(q.S) > 0 ? '+' : '') + f1(M.onnet(q.S)) + ' in ' + f1(q.S.oposs, 0) +
+        ' poss., off ' + (M.offnet(q.S) > 0 ? '+' : '') + f1(M.offnet(q.S)) + ' in ' + f1(M.offposs(q.S), 0) + ' poss., ' + q.S.g + ' games' : q.S.g + ' games, ' + clock(q.S.min / q.S.g) + ' per game') + '. Click for the player card.' });
       g.appendChild(el('rect', { class: 'hit', x: 0, y: y - rowH / 2, width: w, height: rowH }));
       g.appendChild(el('text', { class: 'name', x: ml - 10, y: y, 'text-anchor': 'end', dy: '0.32em' },
         (i + 1) + '. ' + D.players[q.S.p]));
@@ -441,8 +499,9 @@
     document.querySelectorAll('[data-' + attr + ']').forEach(function (b) {
       b.addEventListener('click', function () {
         state[attr] = b.getAttribute('data-' + attr);
+        if (attr === 'view') state.sort = null;  // each view opens on its own default sort
         document.querySelectorAll('[data-' + attr + ']').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
-        $('unit-seg').hidden = state.view === 'advanced';
+        $('unit-seg').hidden = state.view === 'advanced' || state.view === 'onoff';
         render();
       });
     });
@@ -455,7 +514,7 @@
     }).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([body], { type: 'text/csv' }));
-    a.download = 'euroleague-' + D.label + '-players-' + state.view + (state.view !== 'advanced' ? '-' + state.unit : '') + '.csv';
+    a.download = 'euroleague-' + D.label + '-players-' + state.view + (state.view !== 'advanced' && state.view !== 'onoff' ? '-' + state.unit : '') + '.csv';
     document.body.appendChild(a); a.click(); a.remove();
   });
   // remember whether the filters were collapsed (per viewer, best effort)
