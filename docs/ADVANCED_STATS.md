@@ -125,3 +125,20 @@ Not saved as a table; the player stats page (On/off view, and the "On/off swing"
 the browser. The table needs 25+ bench possessions for OFF NET; the swing leaders need 150+ possessions
 on the court and 75+ on the bench. On/off mixes a player's own effect with who he plays with and
 against, and small samples swing a lot.
+
+## Win shares (`elstats/winshares.py`)
+
+Basketball-Reference's win shares with EuroLeague league averages (points per possession, points per
+game and pace over the season), worked out per player per game so they can be summed over any games:
+
+- marginal offense = points produced − 0.92 × league PPP × offensive possessions (Dean Oliver's points
+  produced and possessions, using the team's totals in that game)
+- marginal defense = (MIN ÷ team MIN) × team defensive possessions × (1.08 × league PPP − DRtg ÷ 100),
+  with Oliver's individual defensive rating (stops from steals, blocks, defensive rebounds and a minutes
+  share of forced misses, turnovers and free throws, against the team's defensive rating in that game)
+- marginal points per win = 0.32 × league points per game × (team pace ÷ league pace)
+- OWS and DWS = marginal offense / defense ÷ marginal points per win; WS = OWS + DWS; WS/40 per 40 minutes
+
+A team's win shares add up to about its wins: in 2025-26 the 20 teams' totals correlate 0.97 with
+their wins and sum to 94% of them. League average WS/40 is about 0.090. Not saved as a table; the
+player stats page (Value view, "Win shares" leaders) sums them in the browser.

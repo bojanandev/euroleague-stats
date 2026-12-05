@@ -15,6 +15,7 @@ import pandas as pd
 from . import assisted as A
 from . import clutch as K
 from . import onoff as OO
+from . import winshares as WS
 from . import report as R
 from .teams import PHASES
 
@@ -43,10 +44,11 @@ def player_game_rows(season: str) -> dict:
     gid = {c: i for i, c in enumerate(gl["game_code"])}
     games_list = [[f"{pd.Timestamp(r.utc_date):%Y-%m-%d}", tid.get(r.home_code, -1), tid.get(r.away_code, -1),
                    int(r.home_score), int(r.away_score)] for r in gl.itertuples(index=False)]
-    cols = ["p", "t", "g", "phase", "round", "home", "won", "start", "min", "upos", "tupos"] + STATS + A.COLS + OO.COLS
+    cols = ["p", "t", "g", "phase", "round", "home", "won", "start", "min", "upos", "tupos"] + STATS + A.COLS + OO.COLS + WS.COLS
     assisted = {(r.game_code, r.team_code, r.player_id): r for r in A.player_games(season).itertuples(index=False)}
     on_rows, team_rows = OO.player_games(season)
     on = {(r.game_code, r.team_code, r.player_id): r for r in on_rows.itertuples(index=False)}
+    ws = {(r.game_code, r.team_code, r.player_id): r for r in WS.player_games(season).itertuples(index=False)}
     rows = []
     keys = []
     for r in d.itertuples(index=False):
@@ -57,7 +59,8 @@ def player_game_rows(season: str) -> dict:
                      round(float(r.team_usage_poss_on), 2) if pd.notna(r.team_usage_poss_on) else 0]
                     + [int(getattr(r, c)) for c in STATS]
                     + [int(getattr(assisted[keys[-1]], c)) if keys[-1] in assisted else 0 for c in A.COLS]
-                    + on_values(on.get(keys[-1])))
+                    + on_values(on.get(keys[-1]))
+                    + ([round(float(ws[keys[-1]].ows), 3), round(float(ws[keys[-1]].dws), 3)] if keys[-1] in ws else [0, 0]))
     games = R.load("games", season)
     names = dict(zip(games["home_code"], games["home_name"])) | dict(zip(games["away_code"], games["away_name"]))
     return {
@@ -172,6 +175,7 @@ def main_html(opts: str, team: str | None = None) -> str:
       <button type="button" data-view="clutch" aria-pressed="false" title="Last 5 minutes of the 4th quarter and overtime, score within 5">Clutch</button>
       <button type="button" data-view="creation" aria-pressed="false" title="Assisted and unassisted makes: who creates his own shot">Creation</button>
       <button type="button" data-view="onoff" aria-pressed="false" title="His team's net rating with him on the court and on the bench">On/off</button>
+      <button type="button" data-view="value" aria-pressed="false" title="Win shares: how many wins he produced">Value</button>
     </div>
     <div class="seg" role="group" aria-label="Units" id="unit-seg">
       <button type="button" data-unit="game" aria-pressed="true">Per game</button>
@@ -213,7 +217,9 @@ def main_html(opts: str, team: str | None = None) -> str:
   play-by-play. A make is assisted when the play-by-play logs a teammate's assist on it, unassisted otherwise
   (assists on shooting fouls leave the make count alone). On/off: the team's points scored and allowed per 100 possessions with him on the court
   (ON) and on the bench (OFF) in the games he played, from the lineups built from the play-by-play; SWING = ON NET −
-  OFF NET. All rates come from summed totals over the
+  OFF NET. Win shares (WS) estimate the wins a player produced, offense (OWS) plus defense (DWS),
+  following Basketball-Reference's method with EuroLeague averages, game by game; a team's win shares add up to
+  about its wins. WS/40 = win shares per 40 minutes (about 0.090 is average). All rates come from summed totals over the
   selected games. Built from the official EuroLeague box scores by <code>python -m elstats refresh</code>.</p>
 </footer>"""
 
