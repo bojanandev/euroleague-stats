@@ -47,53 +47,18 @@ def espn_summary():
     return (f"keys={sorted(d.keys())}; box players={nplayers} cols={labels}; plays={len(plays)}, "
             f"shooting plays={len(shots)}, with coordinate={len(coord)} sample={sample}; "
             f"play has participants={onc}; sample play keys={sorted(plays[0].keys()) if plays else None}")
+
+def espn_detail():
+    d = get(f"{ESPN}/summary", params={"event": EID})
+    plays = d["plays"]
+    types = {}
+    for p in plays: types[p["type"]["text"]] = types.get(p["type"]["text"], 0) + 1
+    sub = [p for p in plays if "ubstitution" in p["type"]["text"] or "enters" in p.get("text", "")]
+    a0 = d["boxscore"]["players"][0]["statistics"][0]["athletes"][0]
+    return (f"play types={types}; subs sample={[(p['text'], p.get('participants')) for p in sub[:2]]}; "
+            f"box athlete keys={sorted(a0.keys())}, starter={a0.get('starter')}; shot sample={[(p['text'], p['coordinate']) for p in plays if p.get('shootingPlay')][:3]}")
 probe("espn scoreboard", espn_scoreboard)
-probe("espn summary (box+plays)", espn_summary)
-probe("espn old season 2023-24", lambda: f"{len(get(f'{ESPN}/scoreboard', params={'dates': '20240310', 'groups': 50, 'limit': 400})['events'])} events on 2024-03-10")
-
-# ---------- NCAA ----------
-NCAA = "https://data.ncaa.com/casablanca"
-NID = None
-def ncaa_scoreboard():
-    global NID
-    d = get(f"{NCAA}/scoreboard/basketball-men/d1/{DAY[:4]}/{DAY[4:6]}/{DAY[6:]}/scoreboard.json")
-    games = d["games"]
-    fin = [g["game"] for g in games if g["game"].get("gameState") == "final"]
-    NID = (fin or [games[0]["game"]])[0]["url"].rstrip("/").split("/")[-1]
-    return f"{len(games)} games, {len(fin)} final, e.g. {NID}"
-probe("ncaa scoreboard", ncaa_scoreboard)
-probe("ncaa boxscore", lambda: f"keys={list(get(f'{NCAA}/game/{NID}/boxscore.json').keys())[:8]}")
-def ncaa_pbp():
-    d = get(f"{NCAA}/game/{NID}/pbp.json")
-    s = json.dumps(d)
-    return f"keys={list(d.keys())[:8]}, bytes={len(s)}, has x/y={'\"x\"' in s or 'xCoord' in s}"
-probe("ncaa pbp", ncaa_pbp)
-
-# ---------- CollegeBasketballData ----------
-CB = "https://api.collegebasketballdata.com"
-KEY = os.environ.get("CBBD_API_KEY", "")
-H = {"Authorization": f"Bearer {KEY}"} if KEY else {}
-def cbbd_reach():
-    r = requests.get(f"{CB}/teams", headers={**UA, **H}, timeout=30)
-    return f"HTTP {r.status_code} (key set: {bool(KEY)}), {r.text[:120]!r}"
-probe("cbbd reachability", cbbd_reach)
-if KEY:
-    CID = None
-    def cbbd_games():
-        global CID
-        d = get(f"{CB}/games", headers=H, params={"season": 2027, "startDateRange": "2026-12-03", "endDateRange": "2026-12-04"})
-        fin = [g for g in d if g.get("status") == "final"]
-        CID = (fin or d)[0]["id"]
-        return f"{len(d)} games, {len(fin)} final, e.g. {CID}, keys={sorted(d[0].keys())[:15]}"
-    probe("cbbd games", cbbd_games)
-    probe("cbbd player box", lambda: (lambda d: f"{len(d)} team rows, keys={sorted(d[0].keys())[:12]}")(get(f"{CB}/games/players", headers=H, params={"season": 2027, "startDateRange": "2026-12-03", "endDateRange": "2026-12-04"})))
-    def cbbd_plays():
-        d = get(f"{CB}/plays/game/{CID}", headers=H)
-        shots = [p for p in d if p.get("shootingPlay")]
-        loc = [p.get("shotInfo") for p in shots if p.get("shotInfo")]
-        return f"{len(d)} plays, {len(shots)} shots, shotInfo sample={loc[:1]}, onFloor in play={'onFloor' in d[0]}"
-    probe("cbbd plays", cbbd_plays)
-    probe("cbbd lineups", lambda: (lambda d: f"{len(d)} lineups, keys={sorted(d[0].keys())[:12] if d else None}")(get(f"{CB}/lineups/game/{CID}", headers=H)))
+probe("espn play detail", espn_detail)
 
 os.makedirs("probe-results", exist_ok=True)
 open("probe-results/cbb.txt", "w").write("\n".join(LINES) + "\n")
