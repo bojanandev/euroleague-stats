@@ -1,0 +1,9 @@
+# Injury news for the predictions, one row per player. Columns:
+#   season  season code, e.g. E2026
+#   team    club code, e.g. MAD
+#   player  name ("Nikola Mirotic", or "MIROTIC, NIKOLA" in quotes), surname if unique on the team, or id (P000796)
+#   status  out | doubtful (counts half) | available (clears an automatic absence)
+#   note    shown on the predictions page, e.g. "ankle sprain"
+#   until   optional last date the row applies (YYYY-MM-DD); later it is ignored
+# Players who missed their team's last 2 games are counted as out without a row here.
+season,team,player,status,note,until

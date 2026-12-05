@@ -212,3 +212,11 @@ Team stats:
 The page carries one row per team per game and the browser sums them, so every rate is computed
 from totals over the selected games, using the formulas in
 [docs/ADVANCED_STATS.md](docs/ADVANCED_STATS.md).
+
+## Injuries and availability
+
+The predictions account for missing players. A regular who missed his team's last 2 games counts
+as out automatically. To add injury news, add a row to `data/availability.csv` (season, team,
+player, status `out` / `doubtful` / `available`, note, optional `until` date) and rebuild with
+`python -m elstats pages`. See `elstats/availability.py` for how much an absence is worth.
+

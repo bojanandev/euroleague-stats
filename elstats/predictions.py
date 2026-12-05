@@ -13,6 +13,7 @@ from html import escape
 
 import pandas as pd
 
+from . import availability as AV
 from . import model as M
 from . import report as R
 
@@ -110,15 +111,17 @@ def predict_round(season: str) -> dict | None:
     ranks = factor_ranks(prof)
     names = _names(season)
     watch = players_to_watch(season, before)
+    absent = AV.absences(season, before)
     out = []
     for g in games.itertuples():
         h, a = g.home_code, g.away_code
         if h not in prof.teams or a not in prof.teams:
             continue
-        m = M.matchup(prof, h, a, bool(g.is_neutral_venue))
-        out.append({"g": g, "m": m, "key": key_matchup(m, ranks, names)})
+        base = M.matchup(prof, h, a, bool(g.is_neutral_venue))
+        m = AV.adjust(base, absent)  # injuries and absences
+        out.append({"g": g, "m": m, "base": base, "key": key_matchup(m, ranks, names)})
     return {"phase": games["phase"].iloc[0], "round": int(games["round"].iloc[0]), "games": out, "prof": prof,
-            "ranks": ranks, "names": names, "watch": watch, "before": before}
+            "ranks": ranks, "names": names, "watch": watch, "before": before, "absent": absent}
 
 
 def _card(x: dict, P: dict) -> str:
@@ -147,6 +150,16 @@ def _card(x: dict, P: dict) -> str:
             return "<td>–</td>"
         return (f"<td><strong>{escape(p['name'])}</strong><br><small>{p['pir']:.1f} PIR, {p['pts']:.1f} pts, "
                 f"{p['reb']:.1f} reb, {p['ast']:.1f} ast (last {p['n']})</small></td>")
+    def missing(code):
+        v = P["absent"].get(code, [])
+        if not v:
+            return "<td><small class='muted'>none known</small></td>"
+        return "<td>" + "<br>".join(
+            f"<strong>{escape(x.name)}</strong>{' (doubtful)' if x.status == 'doubtful' else ''} "
+            f"<small>{x.pir:.1f} PIR · {escape(x.why)} · −{x.cost:.1f} pts</small>" for x in v) + "</td>"
+    shift = m.margin - x["base"].margin
+    absent_note = (f" Absences move the margin {abs(shift):.1f} points toward "
+                   f"{hn if shift > 0 else an}." if abs(shift) >= 0.05 else "")
     home_note = ("neutral venue" if g.is_neutral_venue else
                  f"home court worth about {M.HOME_EDGE * m.pace / 100:.1f} points")
     return f"""
@@ -160,7 +173,7 @@ def _card(x: dict, P: dict) -> str:
   <div class="pbar" role="img" aria-label="{hn} {100 * ph:.0f}%, {an} {100 * (1 - ph):.0f}%">
     <span style="width:{100 * ph:.1f}%"></span></div>
   <p class="pverdict"><strong>{fav}</strong> to win, {100 * fav_p:.0f}% chance. Expected margin
-    {abs(m.margin):.1f} points at a pace of {m.pace:.0f} possessions; {escape(home_note)}.</p>
+    {abs(m.margin):.1f} points at a pace of {m.pace:.0f} possessions; {escape(home_note)}.{absent_note}</p>
   <div class="pkey"><span class="k">Key matchup</span> {x['key']['html']}</div>
   <div class="table-wrap"><table class="ptable">
     <thead><tr><th></th><th>{hn}</th><th>{an}</th></tr></thead>
@@ -169,6 +182,7 @@ def _card(x: dict, P: dict) -> str:
     {rate_row('ORTG', 'ortg')}{rate_row('DRTG', 'drtg')}{rate_row('Pace', 'pace')}
     {rate_row('3PA rate', 'f3r', lambda v: f'{100 * v:.0f}%')}
     <tr><th scope='row'>Player to watch</th>{player(h)}{player(a)}</tr>
+    <tr><th scope='row'>Out</th>{missing(h)}{missing(a)}</tr>
     </tbody></table></div>
 </article>"""
 
@@ -242,7 +256,10 @@ def render_predictions(season: str, seasons: list[str]) -> str | None:
   ratings (own ORTG + opponent DRTG − league) with the four-factor matchup (own + allowed − league for eFG%,
   TOV%, OREB% and FT rate, turned into points with a regression on every game since 2023-24). Home teams get
   {M.HOME_EDGE} points per 100. Win chance treats the margin as normal with a {M.MARGIN_SD}-point standard deviation.
-  Injuries and rotation news are not included. Ranks: #1 is the best offense or defense.
+  Absences: a regular (40%+ of his team's games, 12+ minutes) who missed the team's last {AV.AUTO_MISSED} games
+  counts as out, and injury news can be added by hand in <code>data/availability.csv</code>. A missing player
+  costs {AV.PIR_POINTS} points of margin per point of his PIR per game (fitted on past games), less for each game he
+  has already missed, since recent games already show the team without him. Ranks: #1 is the best offense or defense.
   Built from the official EuroLeague box scores by <code>python -m elstats refresh</code>.</p>
 </footer>"""
     return R.page(f"Round {P['round']} predictions · EuroLeague {R.season_label(season)}", body, depth=1)
