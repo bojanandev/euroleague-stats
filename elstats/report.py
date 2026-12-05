@@ -207,6 +207,8 @@ def tabs(active: str, *, up: str = "", season: str | None = None) -> str:
     if latest and has_games_ahead(latest):  # the next round, always the latest season's
         items += [("Predictions", f"{up}{latest}/predictions.html"),
                   ("Projections", f"{up}{latest}/projections.html")]
+    elif latest:  # season over: the tab keeps the prediction tracker
+        items += [("Predictions", f"{up}{latest}/tracker.html")]
     links = "".join(f'<a href="{h}"{' aria-current="page"' if t == active else ""}>{t}</a>' for t, h in items)
     return (f'<div class="site-bar"><a class="site-name" href="{up}index.html">EuroLeague stats</a>'
             f'<nav class="tabs" aria-label="Sections">{links}</nav>{THEME_SWITCH}</div>')
