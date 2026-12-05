@@ -12,6 +12,7 @@ from html import escape
 
 import pandas as pd
 
+from . import clutch as K
 from . import report as R
 from .teams import PHASES
 
@@ -42,7 +43,9 @@ def player_game_rows(season: str) -> dict:
                    int(r.home_score), int(r.away_score)] for r in gl.itertuples(index=False)]
     cols = ["p", "t", "g", "phase", "round", "home", "won", "start", "min", "upos", "tupos"] + STATS
     rows = []
+    keys = []
     for r in d.itertuples(index=False):
+        keys.append((r.game_code, r.team_code, r.player_id))
         rows.append([pid[r.player_id], tid[r.team_code], gid[r.game_code], phases.index(r.phase), int(r.round), int(r.is_home),
                      int(bool(r.won)), int(bool(r.is_starter)), round(float(r.minutes), 2),
                      round(float(r.usage_poss), 2) if pd.notna(r.usage_poss) else 0,
@@ -59,7 +62,23 @@ def player_game_rows(season: str) -> dict:
         "teams": [[t, R.team_label(t, names)] for t in teams],
         "phases": [[p, PHASES[p]] for p in phases],
         "last": f"{pd.Timestamp(d['utc_date'].max()):%Y-%m-%d}" if len(d) else "",
+        "clutch": clutch_rows(season, keys),
     }
+
+
+def clutch_rows(season: str, keys: list[tuple]) -> dict:
+    """Clutch numbers for the rows above, sparse: only rows from games that had clutch time, as
+    [row index, *K.COLS], or just [row index] when he sat out the clutch time. players.js adds them to
+    every row: cgame 1 for these, and zeros elsewhere."""
+    cp, clutch_games = K.player_games(season)
+    by = {(r.game_code, r.team_code, r.player_id): r for r in cp.itertuples(index=False)}
+    out = []
+    for i, k in enumerate(keys):
+        if k[0] not in clutch_games:
+            continue
+        r = by.get(k)
+        out.append([i] if r is None else [i, round(float(r.cmin), 2)] + [int(getattr(r, c)) for c in K.COLS[1:]])
+    return {"cols": ["cgame"] + K.COLS, "rows": out}
 
 
 POSITIONS = {"Guard": "G", "Forward": "F", "Center": "C"}
@@ -132,6 +151,7 @@ def main_html(opts: str, team: str | None = None) -> str:
       <button type="button" data-view="basic" aria-pressed="true">Basic</button>
       <button type="button" data-view="shooting" aria-pressed="false">Shooting</button>
       <button type="button" data-view="advanced" aria-pressed="false">Advanced</button>
+      <button type="button" data-view="clutch" aria-pressed="false" title="Last 5 minutes of the 4th quarter and overtime, score within 5">Clutch</button>
     </div>
     <div class="seg" role="group" aria-label="Units" id="unit-seg">
       <button type="button" data-unit="game" aria-pressed="true">Per game</button>
@@ -168,7 +188,9 @@ def main_html(opts: str, team: str | None = None) -> str:
 <footer>
   <p>PIR is the EuroLeague's performance index rating. USG% = share of team possessions a player used while
   on court: (FGA + 0.44 × FTA + TOV) ÷ the team's total while he played. TS% = PTS ÷ (2 × (FGA + 0.44 × FTA)).
-  eFG% = (FGM + 0.5 × 3PM) ÷ FGA. FT rate = FTA per 100 FGA. All rates come from summed totals over the
+  eFG% = (FGM + 0.5 × 3PM) ÷ FGA. FT rate = FTA per 100 FGA. Clutch time is the last 5 minutes of the 4th quarter
+  and all of overtime while the score is within 5 points; clutch minutes and plus-minus come from who was on the court in the
+  play-by-play. All rates come from summed totals over the
   selected games. Built from the official EuroLeague box scores by <code>python -m elstats refresh</code>.</p>
 </footer>"""
 

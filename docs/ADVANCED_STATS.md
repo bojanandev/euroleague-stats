@@ -88,3 +88,13 @@ from elstats.advanced import player_totals
 pa = load("player_advanced", "E2026")
 last5 = player_totals(pa[pa["round"] > pa["round"].max() - 5], by=["team_code", "player_id"])
 ```
+
+## Clutch stats (`elstats/clutch.py`)
+
+Clutch time is the last 5 minutes of the 4th quarter and all of overtime, while the score is within
+5 points. The margin before each play decides whether that play counts. Per player per game, from the
+play-by-play: minutes on the court in clutch time (starters plus IN / OUT events, as for the lineups),
+points, 2P / 3P / FT made and attempted, offensive and defensive rebounds, assists, steals, turnovers,
+blocks, and plus-minus over his clutch minutes. These are not saved as a table; the player stats page
+(Clutch view) and the player card ("In the clutch") sum them in the browser. Per game there means per
+game he played in clutch time.

@@ -34,8 +34,14 @@
   function total(rows) {
     const S = { g: rows.length, gs: 0 };
     SUM.forEach(function (k) { S[k] = 0; });
-    rows.forEach(function (r) { S.gs += r[C.start]; SUM.forEach(function (k) { S[k] += r[C[k]]; }); });
+    S.cgp = 0; S.cw = 0; S.tcg = 0; S.tcw = 0;
+    rows.forEach(function (r) {
+      S.gs += r[C.start]; SUM.forEach(function (k) { S[k] += r[C[k]]; });
+      if (C.cgame !== undefined && r[C.cgame]) { S.tcg += 1; S.tcw += r[C.won]; }    // his team's game had clutch time
+      if (C.cmin !== undefined && r[C.cmin] > 0) { S.cgp += 1; S.cw += r[C.won]; }  // and he played in it
+    });
     S.reb = S.oreb + S.dreb; S.fgm = S.fg2m + S.fg3m; S.fga = S.fg2a + S.fg3a;
+    if (C.cmin !== undefined) { S.creb = S.coreb + S.cdreb; S.cfgm = S.cfg2m + S.cfg3m; S.cfga = S.cfg2a + S.cfg3a; }
     return S;
   }
   // [key, label, value(S), decimals, higher is better, needs]
@@ -162,6 +168,7 @@
     card.appendChild(grid);
     grid.appendChild(ranks(S, bio[0]));
     grid.appendChild(shotsBox());
+    if (C.cmin !== undefined) card.appendChild(clutch(S));
     card.appendChild(trend(rows));
     card.appendChild(gameLog(rows));
   }
@@ -199,6 +206,38 @@
     });
     box.appendChild(list);
     box.appendChild(h('p', 'muted pc-note', note));
+    return box;
+  }
+
+  // ---------------------------------------------------------------- clutch
+  function clutch(S) {
+    const box = h('section', 'pc-sec');
+    box.appendChild(h('h3', '', 'In the clutch'));
+    const what = 'Clutch time is the last 5 minutes of the 4th quarter and overtime with the score within 5.';
+    if (!S.cgp) {
+      box.appendChild(h('p', 'muted pc-note', (S.tcg ? 'His team played ' + S.tcg + ' clutch ' + (S.tcg === 1 ? 'game' : 'games') +
+        ' (' + S.tcw + '–' + (S.tcg - S.tcw) + ') but he was not on the court in clutch time. ' : 'No clutch time in his games. ') + what));
+      return box;
+    }
+    const ts = function (p, a, f) { return 100 * div(p, 2 * (a + 0.44 * f)); };
+    const cts = ts(S.cpts, S.cfga, S.cfta), all = ts(S.pts, S.fga, S.fta);
+    const cp40 = 40 * div(S.cpts, S.cmin), p40 = 40 * div(S.pts, S.min);
+    const tiles = h('div', 'tiles pc-tiles');
+    [['Clutch games', String(S.cgp), 'team ' + S.cw + '–' + (S.cgp - S.cw) + ' in them'],
+      ['Minutes', clock(S.cmin / S.cgp), f1(S.cmin, 0) + ' in all'],
+      ['Points', f1(S.cpts / S.cgp), f1(cp40) + ' per 40 (' + f1(p40) + ' overall)'],
+      ['TS%', f1(cts), f1(all) + ' overall'],
+      ['FG', S.cfgm + '/' + S.cfga, '3P ' + S.cfg3m + '/' + S.cfg3a],
+      ['FT', S.cftm + '/' + S.cfta, f1(100 * div(S.cftm, S.cfta)) + '%'],
+      ['AST / TOV', S.cast + ' / ' + S.ctov, S.creb + ' reb, ' + S.cstl + ' stl, ' + S.cblk + ' blk'],
+      ['Plus-minus', sgn(S.cpm, 0), sgn(40 * div(S.cpm, S.cmin)) + ' per 40']].forEach(function (t) {
+      const d = h('div', 'tile');
+      d.appendChild(h('div', 'tile-label', t[0])); d.appendChild(h('div', 'tile-value', t[1])); d.appendChild(h('div', 'tile-sub', t[2]));
+      tiles.appendChild(d);
+    });
+    box.appendChild(tiles);
+    box.appendChild(h('p', 'muted pc-note', what + ' His team played ' + S.tcg + ' clutch ' + (S.tcg === 1 ? 'game' : 'games') + ' (' + S.tcw + '–' +
+      (S.tcg - S.tcw) + ') in the games he played; he was on the court in clutch time in ' + S.cgp + '. Per game numbers are per clutch game.'));
     return box;
   }
 
