@@ -115,3 +115,18 @@ Regular-season table after each round. Source: `api-live.euroleague.net/v3 .../r
 | home_record, away_record, last10_record | `W-L` strings |
 | last5_form | e.g. `WWLWW`, oldest first |
 | group | standings group (Regular Season) |
+
+## people
+
+One row per player registered with a club in the season (from the v2 `people` feed, players only).
+A player who changed clubs keeps his latest spell. Used for positions on the player card.
+
+| column | meaning |
+|---|---|
+| `player_id` | same id as in `player_boxscores` (`P` + person code) |
+| `player_name` | `SURNAME, NAME` |
+| `position` | Guard, Forward or Center |
+| `height_cm` | height in centimetres (missing when the feed has 0) |
+| `birth_date` | date of birth |
+| `country` | nationality |
+| `club_code`, `dorsal`, `active` | latest club, shirt number, whether he is still on the roster |
