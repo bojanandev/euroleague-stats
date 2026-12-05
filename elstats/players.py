@@ -13,6 +13,7 @@ from html import escape
 import pandas as pd
 
 from . import clutch as K
+from . import rapm as RA
 from . import report as R
 from .teams import PHASES
 
@@ -63,7 +64,16 @@ def player_game_rows(season: str) -> dict:
         "phases": [[p, PHASES[p]] for p in phases],
         "last": f"{pd.Timestamp(d['utc_date'].max()):%Y-%m-%d}" if len(d) else "",
         "clutch": clutch_rows(season, keys),
+        "rapm": rapm_rows(season, pid),
     }
+
+
+def rapm_rows(season: str, pid: dict) -> dict:
+    """The season's RAPM per player: [player index, O-RAPM, D-RAPM, RAPM, on-court possessions]."""
+    r, lam = RA.cached(season)
+    rows = [[pid[x.player_id], round(float(x.orapm), 2), round(float(x.drapm), 2), round(float(x.rapm), 2), int(round(x.poss))]
+            for x in r.itertuples(index=False) if x.player_id in pid]
+    return {"lambda": lam, "rows": rows}
 
 
 def clutch_rows(season: str, keys: list[tuple]) -> dict:
@@ -153,6 +163,7 @@ def main_html(opts: str, team: str | None = None) -> str:
       <button type="button" data-view="shooting" aria-pressed="false">Shooting</button>
       <button type="button" data-view="advanced" aria-pressed="false">Advanced</button>
       <button type="button" data-view="clutch" aria-pressed="false" title="Last 5 minutes of the 4th quarter and overtime, score within 5">Clutch</button>
+      <button type="button" data-view="impact" aria-pressed="false" title="RAPM: impact on scoring margin, adjusted for teammates and opponents">Impact</button>
     </div>
     <div class="seg" role="group" aria-label="Units" id="unit-seg">
       <button type="button" data-unit="game" aria-pressed="true">Per game</button>
@@ -191,7 +202,10 @@ def main_html(opts: str, team: str | None = None) -> str:
   on court: (FGA + 0.44 × FTA + TOV) ÷ the team's total while he played. TS% = PTS ÷ (2 × (FGA + 0.44 × FTA)).
   eFG% = (FGM + 0.5 × 3PM) ÷ FGA. FT rate = FTA per 100 FGA. Clutch time is the last 5 minutes of the 4th quarter
   and all of overtime while the score is within 5 points; clutch minutes and plus-minus come from who was on the court in the
-  play-by-play. All rates come from summed totals over the
+  play-by-play. RAPM (regularized adjusted plus-minus) is a player's effect on his team's scoring margin per
+  100 possessions, adjusted for the teammates and opponents on the court with him: a ridge regression over every
+  stint of the season, so players with little time stay near 0. O-RAPM is points added on offense, D-RAPM points
+  saved on defense. It is fit on the whole season, so the game filters don't change it. All rates come from summed totals over the
   selected games. Built from the official EuroLeague box scores by <code>python -m elstats refresh</code>.</p>
 </footer>"""
 
