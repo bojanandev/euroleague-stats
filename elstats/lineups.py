@@ -29,7 +29,7 @@ def _period_secs(period: int) -> int:
 
 def stints(season: str) -> pd.DataFrame:
     """One row per team per stint: game_code, team_code, opp_code, the five player ids, secs,
-    pts, opp_pts, poss, opp_poss."""
+    pts, opp_pts, poss, opp_poss, and stint (its number in the game, shared by both teams' rows)."""
     pbp = R.load("play_by_play", season)
     pb = R.load("player_boxscores", season)
     games = R.load("games", season).set_index("game_code")
@@ -48,8 +48,11 @@ def stints(season: str) -> pd.DataFrame:
             continue
         cur = None  # running stint: {team: counts}
 
+        n_stint = [0]
+
         def start(t0):
-            return {"t0": t0, "on": {k: tuple(sorted(v)) for k, v in on.items()},
+            n_stint[0] += 1
+            return {"id": n_stint[0], "t0": t0, "on": {k: tuple(sorted(v)) for k, v in on.items()},
                     "pts": {home: 0, away: 0}, "poss": {home: 0.0, away: 0.0}}
 
         def close(t1):
@@ -60,7 +63,7 @@ def stints(season: str) -> pd.DataFrame:
                 return
             for team, opp in ((home, away), (away, home)):
                 rows.append((code, team, opp, *cur["on"][team], secs, cur["pts"][team], cur["pts"][opp],
-                             cur["poss"][team], cur["poss"][opp]))
+                             cur["poss"][team], cur["poss"][opp], cur["id"]))
 
         cur = start(0)
         last_h, last_a = 0, 0
@@ -110,7 +113,7 @@ def stints(season: str) -> pd.DataFrame:
         close(int(end) if pd.notna(end) else cur["t0"])
     if bad:
         log.info("%s lineups: %d game(s) without five starters a side skipped", season, bad)
-    cols = ["game_code", "team_code", "opp_code", "p1", "p2", "p3", "p4", "p5", "secs", "pts", "opp_pts", "poss", "opp_poss"]
+    cols = ["game_code", "team_code", "opp_code", "p1", "p2", "p3", "p4", "p5", "secs", "pts", "opp_pts", "poss", "opp_poss", "stint"]
     df = pd.DataFrame([r for r in rows if len(r) == len(cols)], columns=cols)
     return df
 

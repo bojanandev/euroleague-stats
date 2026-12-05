@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Barcelona player stats · EuroLeague 2026-27</title>
 <script>try{var t=localStorage.getItem('elstats-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
-<link rel="stylesheet" href="../assets/site.css?v=94c795bc18">
-<script defer src="../assets/site.js?v=94c795bc18"></script>
+<link rel="stylesheet" href="../assets/site.css?v=0b186cc250">
+<script defer src="../assets/site.js?v=0b186cc250"></script>
 </head>
 <body>
 
@@ -47,6 +47,7 @@
       <button type="button" data-view="creation" aria-pressed="false" title="Assisted and unassisted makes: who creates his own shot">Creation</button>
       <button type="button" data-view="onoff" aria-pressed="false" title="His team's net rating with him on the court and on the bench">On/off</button>
       <button type="button" data-view="value" aria-pressed="false" title="Win shares: how many wins he produced">Value</button>
+      <button type="button" data-view="impact" aria-pressed="false" title="RAPM: impact on scoring margin, adjusted for teammates and opponents">Impact</button>
     </div>
     <div class="seg" role="group" aria-label="Units" id="unit-seg">
       <button type="button" data-unit="game" aria-pressed="true">Per game</button>
@@ -90,12 +91,15 @@
   (ON) and on the bench (OFF) in the games he played, from the lineups built from the play-by-play; SWING = ON NET −
   OFF NET. Win shares (WS) estimate the wins a player produced, offense (OWS) plus defense (DWS),
   following Basketball-Reference's method with EuroLeague averages, game by game; a team's win shares add up to
-  about its wins. WS/40 = win shares per 40 minutes (about 0.090 is average). All rates come from summed totals over the
+  about its wins. WS/40 = win shares per 40 minutes (about 0.090 is average).   RAPM (regularized adjusted plus-minus) is a player's effect on his team's scoring margin per
+  100 possessions, adjusted for the teammates and opponents on the court with him: a ridge regression over every
+  stint of the season, so players with little time stay near 0. O-RAPM is points added on offense, D-RAPM points
+  saved on defense. It is fit on the whole season, so the game filters don't change it. All rates come from summed totals over the
   selected games. Built from the official EuroLeague box scores by <code>python -m elstats refresh</code>.</p>
 </footer>
-<script defer src="data/players.js?v=bdd9f9466c"></script>
-<script defer src="../assets/players.js?v=94c795bc18"></script>
-<script defer src="../assets/playercard.js?v=94c795bc18"></script>
+<script defer src="data/players.js?v=cc9138fdb5"></script>
+<script defer src="../assets/players.js?v=0b186cc250"></script>
+<script defer src="../assets/playercard.js?v=0b186cc250"></script>
 <div id="tip" role="tooltip" hidden></div>
 </body>
 </html>

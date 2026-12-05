@@ -142,3 +142,19 @@ game and pace over the season), worked out per player per game so they can be su
 A team's win shares add up to about its wins: in 2025-26 the 20 teams' totals correlate 0.97 with
 their wins and sum to 94% of them. League average WS/40 is about 0.090. Not saved as a table; the
 player stats page (Value view, "Win shares" leaders) sums them in the browser.
+
+## RAPM (`elstats/rapm.py`)
+
+Regularized adjusted plus-minus, from the lineup stints (`elstats/lineups.py`, which now numbers each
+stint so both teams' rows can be paired). Each stint gives two observations, one per team on offense:
+its points per 100 possessions (possessions = average of the two sides' counts), weighted by the
+possessions. A ridge regression explains them as
+
+    100 × pts ÷ poss ≈ league average + Σ O of the five on offense − Σ D of the five on defense
+
+with a penalty λ × (Σ O² + Σ D²) that pulls every player toward 0 until the data says otherwise. λ is
+chosen per season by 5-fold cross-validation over games (2000 for 2026-27 so far, 5000 for 2025-26).
+O-RAPM = O, D-RAPM = D (points saved per 100 possessions; higher is better), RAPM = O-RAPM + D-RAPM.
+Fit on every game of the season, all phases. Not saved as a table: the player stats page (Impact view,
+RAPM leaders) shows it; the game filters change who is listed, not the numbers. Early in a season the
+estimates are noisy and small: read them as a ranking more than as exact points.

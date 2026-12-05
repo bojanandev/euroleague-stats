@@ -16,6 +16,7 @@ from . import assisted as A
 from . import clutch as K
 from . import onoff as OO
 from . import winshares as WS
+from . import rapm as RA
 from . import report as R
 from .teams import PHASES
 
@@ -76,7 +77,16 @@ def player_game_rows(season: str) -> dict:
         # the whole game for each team, for on/off: [game, team, points, allowed, possessions]
         "teamgames": [[gid[r.game_code], tid[r.team_code], int(r.tpts), int(r.topp), round(float(r.tposs), 1)]
                       for r in team_rows.itertuples(index=False) if r.game_code in gid and r.team_code in tid],
+        "rapm": rapm_rows(season, pid),
     }
+
+
+def rapm_rows(season: str, pid: dict) -> dict:
+    """The season's RAPM per player: [player index, O-RAPM, D-RAPM, RAPM, on-court possessions]."""
+    r, lam = RA.cached(season)
+    rows = [[pid[x.player_id], round(float(x.orapm), 2), round(float(x.drapm), 2), round(float(x.rapm), 2), int(round(x.poss))]
+            for x in r.itertuples(index=False) if x.player_id in pid]
+    return {"lambda": lam, "rows": rows}
 
 
 def on_values(r) -> list:
@@ -176,6 +186,7 @@ def main_html(opts: str, team: str | None = None) -> str:
       <button type="button" data-view="creation" aria-pressed="false" title="Assisted and unassisted makes: who creates his own shot">Creation</button>
       <button type="button" data-view="onoff" aria-pressed="false" title="His team's net rating with him on the court and on the bench">On/off</button>
       <button type="button" data-view="value" aria-pressed="false" title="Win shares: how many wins he produced">Value</button>
+      <button type="button" data-view="impact" aria-pressed="false" title="RAPM: impact on scoring margin, adjusted for teammates and opponents">Impact</button>
     </div>
     <div class="seg" role="group" aria-label="Units" id="unit-seg">
       <button type="button" data-unit="game" aria-pressed="true">Per game</button>
@@ -219,7 +230,10 @@ def main_html(opts: str, team: str | None = None) -> str:
   (ON) and on the bench (OFF) in the games he played, from the lineups built from the play-by-play; SWING = ON NET −
   OFF NET. Win shares (WS) estimate the wins a player produced, offense (OWS) plus defense (DWS),
   following Basketball-Reference's method with EuroLeague averages, game by game; a team's win shares add up to
-  about its wins. WS/40 = win shares per 40 minutes (about 0.090 is average). All rates come from summed totals over the
+  about its wins. WS/40 = win shares per 40 minutes (about 0.090 is average).   RAPM (regularized adjusted plus-minus) is a player's effect on his team's scoring margin per
+  100 possessions, adjusted for the teammates and opponents on the court with him: a ridge regression over every
+  stint of the season, so players with little time stay near 0. O-RAPM is points added on offense, D-RAPM points
+  saved on defense. It is fit on the whole season, so the game filters don't change it. All rates come from summed totals over the
   selected games. Built from the official EuroLeague box scores by <code>python -m elstats refresh</code>.</p>
 </footer>"""
 

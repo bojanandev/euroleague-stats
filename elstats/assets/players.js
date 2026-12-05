@@ -20,6 +20,11 @@
   const C = {};
   D.cols.forEach(function (c, i) { C[c] = i; });
   const SUM = D.cols.slice(C.min);
+  // RAPM, fit on the whole season: player index -> [O-RAPM, D-RAPM, RAPM, on-court possessions]
+  const RAPM = {};
+  ((D.rapm || {}).rows || []).forEach(function (r) { RAPM[r[0]] = r.slice(1); });
+  const HAS_RAPM = !!(D.rapm && D.rapm.rows && D.rapm.rows.length);
+  const rp = function (S, i) { const r = RAPM[S.p]; return r ? r[i] : NaN; };
   // on/off: each team's whole game [game, team, points, allowed, possessions], keyed by game and team
   const ON = C.oposs !== undefined && D.teamgames;
   const TG = {};
@@ -124,6 +129,10 @@
     offnet: function (S) { const p = S.tposs - S.oposs; return p < OFF_MIN ? NaN : 100 * div(S.tpts - S.opts - (S.topp - S.oopp), p); },
     swing: function (S) { return M.onnet(S) - M.offnet(S); },
     ws40: function (S) { return 40 * div(S.ows + S.dws, S.min); },
+    orapm: function (S) { return rp(S, 0); },
+    drapm: function (S) { return rp(S, 1); },
+    rapm: function (S) { return rp(S, 2); },
+    rposs: function (S) { return rp(S, 3); },
   };
 
   // ---------------------------------------------------------------- formatting
@@ -180,6 +189,13 @@
     ['ws40', 'WS/40', 'ws40', 'Win shares per 40 minutes; 0.090 is about average'],
     ['pts', 'PTS', 'count'], ['pir', 'PIR', 'count', 'Performance index rating']]);
   if (C.ows === undefined) delete VIEWS.value;
+  // impact: RAPM, per 100 possessions, fit on every stint of the season (the game filters don't change it)
+  VIEWS.impact = COMMON.concat([['rposs', 'POSS', 'poss', 'Possessions he played this season (all games), the RAPM sample'],
+    ['orapm', 'O-RAPM', 'nsigned', 'Points per 100 possessions he adds on offense, adjusted for teammates and opponents'],
+    ['drapm', 'D-RAPM', 'nsigned', 'Points per 100 possessions he saves on defense, adjusted for teammates and opponents'],
+    ['rapm', 'RAPM', 'nsigned', 'O-RAPM + D-RAPM: his effect on the scoring margin per 100 possessions'],
+    ['pm', '+/−', 'signed', 'Raw plus-minus, for comparison']]);
+  if (!HAS_RAPM) delete VIEWS.impact;
   function value(S, col) {  // number used for sorting and display
     const k = col[0], kind = col[2];
     if (kind === 'int') return S[k];
@@ -222,7 +238,7 @@
     if (state.view === 'clutch') list = list.filter(clutchOk);
     const cols = VIEWS[state.view];
     if (!state.sort || !cols.some(function (c) { return c[0] === state.sort; })) {
-      state.sort = { basic: 'pts', shooting: 'fgm', advanced: 'usg', clutch: 'cpts', creation: 'ufgm', onoff: 'swing', value: 'ws' }[state.view];
+      state.sort = { basic: 'pts', shooting: 'fgm', advanced: 'usg', clutch: 'cpts', creation: 'ufgm', onoff: 'swing', value: 'ws', impact: 'rapm' }[state.view];
       state.desc = true;
     }
     const sc = cols.find(function (c) { return c[0] === state.sort; });
@@ -276,6 +292,12 @@
         '. Clutch time: the last 5 minutes of the 4th quarter and overtime with the score within 5. Click a column to sort.';
       return;
     }
+    if (state.view === 'impact') {
+      $('table-note').textContent = list.length + (list.length === 1 ? ' player' : ' players') + ' with at least ' + minGames + ' games and ' + state.mins +
+        ' minutes per game. RAPM is per 100 possessions and fit on every game of the ' + D.label + ' season (λ = ' + D.rapm.lambda +
+        '), so the game filters change who is listed, not the numbers; +/− follows the unit. Click a column to sort.';
+      return;
+    }
     const flat = state.view === 'advanced' || state.view === 'onoff';
     $('table-note').textContent = list.length + (list.length === 1 ? ' player' : ' players') + ' with at least ' + minGames + ' games and ' + state.mins +
       ' minutes per game' + (flat ? '' : ', ' + unitTxt) + '. ' + (state.view === 'onoff' ? 'Ratings are per 100 possessions over the games he ' +
@@ -290,7 +312,8 @@
     ['usg', 'USG%', 'pct'], ['asttov', 'Assist to turnover ratio', 'ratio'], ['pts40', 'Points per 40 minutes', 'rate'],
     ['pir40', 'PIR per 40 minutes', 'rate']].concat(C.a2m === undefined ? [] : [
     ['ufgm', 'Unassisted field goals', 'count'], ['ufgp', 'Share of makes unassisted', 'pct']]).concat(ON ? [['swing', 'On/off swing (net rating)', 'nsigned'], ['onnet', 'On-court net rating', 'nsigned']] : []).concat(C.ows === undefined ? [] : [['ws', 'Win shares', 'ws'],
-    ['ws40', 'Win shares per 40 minutes', 'ws40']]).concat(C.cmin === undefined ? [] : [
+    ['ws40', 'Win shares per 40 minutes', 'ws40']]).concat(HAS_RAPM ? [['rapm', 'RAPM (whole season)', 'nsigned'],
+    ['orapm', 'Offensive RAPM (whole season)', 'nsigned'], ['drapm', 'Defensive RAPM (whole season)', 'nsigned']] : []).concat(C.cmin === undefined ? [] : [
     ['cpts', 'Clutch points', 'ccount'], ['cpm', 'Clutch plus-minus', 'csigned'], ['cts', 'Clutch TS%', 'pct'],
     ['cwp', 'Team win % in his clutch games', 'pct']]);
   // shooting leaders need volume: [attempt stat, per game, label]
@@ -325,6 +348,7 @@
     const isClutch = /^c(pts|pm|ts|wp)$/.test(L[0]);
     if (isClutch) list = list.filter(clutchOk);
     if (L[0] === 'cts') list = list.filter(function (S) { return x(S, 'cfga') + S.cfta >= 10; });
+    const isRapm = /rapm$/.test(L[0]);
     const isOnOff = L[0] === 'swing' || L[0] === 'onnet';
     if (isOnOff) list = list.filter(function (S) { return S.oposs >= SWING_ON && (L[0] === 'onnet' || M.offposs(S) >= SWING_OFF); });
     const pts = list.map(function (S) { return { S: S, v: value(S, col) }; }).filter(function (q) { return !isNaN(q.v); })
@@ -335,7 +359,8 @@
     $('c-caption').textContent = (need ? 'Players with at least ' + need[1] + ' ' + need[2] + ' per game. ' : '') +
       (isClutch ? 'Players with ' + CLUTCH_GAMES + '+ games in clutch time' + (L[0] === 'cts' ? ' and 10+ clutch shots (FGA + FTA)' : '') +
         '; per game means per clutch game. ' : '') + (isOnOff ? 'Players with ' + SWING_ON + '+ possessions on the court' +
-        (L[0] === 'swing' ? ' and ' + SWING_OFF + '+ on the bench' : '') + ', per 100 possessions. ' : '') + 'Bars start at zero. The dashed line is the average of all ' + pts.length +
+        (L[0] === 'swing' ? ' and ' + SWING_OFF + '+ on the bench' : '') + ', per 100 possessions. ' : '') + (isRapm ? 'Per 100 possessions, fit on the whole season (it does not follow the ' +
+        'game filters). ' : '') + 'Bars start at zero. The dashed line is the average of all ' + pts.length +
       ' players who pass the filters. Hover or tap a bar for details.';
     if (!top.length) { $('leaders').textContent = 'No players pass the filters.'; return; }
     const d = L[2] === 'ratio' ? 2 : L[2] === 'ws40' ? 3 : L[2] === 'ws' ? (state.unit === 'game' ? 3 : 2) :
@@ -352,7 +377,8 @@
       const y = mt + rowH * (i + 0.5);
       const g = el('g', { class: 'mark row plink-svg', tabindex: '0', 'data-p': q.S.p, 'data-tip': D.players[q.S.p] + ' (' + q.S.teams.map(tshort).join(' / ') +
         '): ' + f1(q.v, d) + ' · ' + (isClutch ? q.S.cgp + ' clutch games, ' + clock(q.S.cmin / q.S.cgp) + ' clutch minutes per game, team ' +
-        q.S.cw + '–' + (q.S.cgp - q.S.cw) : isOnOff ? 'on ' + (M.onnet(q.S) > 0 ? '+' : '') + f1(M.onnet(q.S)) + ' in ' + f1(q.S.oposs, 0) +
+        q.S.cw + '–' + (q.S.cgp - q.S.cw) : isRapm ? 'O ' + f1(M.orapm(q.S)) + ', D ' + f1(M.drapm(q.S)) + ', ' + f1(M.rposs(q.S), 0) +
+        ' possessions this season' : isOnOff ? 'on ' + (M.onnet(q.S) > 0 ? '+' : '') + f1(M.onnet(q.S)) + ' in ' + f1(q.S.oposs, 0) +
         ' poss., off ' + (M.offnet(q.S) > 0 ? '+' : '') + f1(M.offnet(q.S)) + ' in ' + f1(M.offposs(q.S), 0) + ' poss., ' + q.S.g + ' games' : q.S.g + ' games, ' + clock(q.S.min / q.S.g) + ' per game') + '. Click for the player card.' });
       g.appendChild(el('rect', { class: 'hit', x: 0, y: y - rowH / 2, width: w, height: rowH }));
       g.appendChild(el('text', { class: 'name', x: ml - 10, y: y, 'text-anchor': 'end', dy: '0.32em' },
