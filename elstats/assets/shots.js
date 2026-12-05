@@ -1,10 +1,10 @@
 // Shot chart page: half court with hot spots, zones or every shot, filtered by team and more.
-// Data comes from <script id="shot-data">, written by elstats/shots.py (coordinates in cm,
+// Data comes from data/shots.js (window.EL_SHOT_DATA), written by elstats/shots.py (coordinates in cm,
 // basket at 0,0, y towards half court).
 (function () {
   'use strict';
-  // season pages embed their shots; team pages load the season's shared data file (data/shots.js)
-  const D = window.EL_SHOT_DATA || JSON.parse(document.getElementById('shot-data').textContent);
+  // every page that draws shots loads the season's shared data file (data/shots.js) first
+  const D = window.EL_SHOT_DATA;
   // a team page fixes the team (<main data-team="CODE">); its Team filter stays hidden
   const FIXED = (document.querySelector('main[data-team]') || { dataset: {} }).dataset.team;
   const S = D.cols, N = S.x.length;
