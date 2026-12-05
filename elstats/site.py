@@ -151,7 +151,7 @@ def write_assets(site_dir: Path) -> None:
     a.mkdir(parents=True, exist_ok=True)
     (a / "site.css").write_text(CSS)
     (a / "site.js").write_text(JS)
-    for js in ("teams.js", "standings.js", "players.js", "shots.js", "playercard.js", "lineups.js"):
+    for js in ("teams.js", "standings.js", "players.js", "shots.js", "playercard.js"):
         (a / js).write_text((Path(__file__).parent / "assets" / js).read_text())
     (site_dir / ".nojekyll").write_text("")
 
