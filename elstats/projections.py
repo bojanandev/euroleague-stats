@@ -24,6 +24,7 @@ from html import escape
 import numpy as np
 import pandas as pd
 
+from . import availability as AV
 from . import model as M
 from . import report as R
 
@@ -71,7 +72,14 @@ def simulate(season: str, sims: int = SIMS, seed: int | None = None) -> dict | N
         win, lose = (h, a) if m > 0 else (a, h)
         w0[win] += 1; h2h0[win, lose] += 1; pd0[h] += m; pd0[a] -= m
     hi = np.array([ix[t] for t in todo["home_code"]]); ai = np.array([ix[t] for t in todo["away_code"]])
-    base = MH[hi, ai]
+    base = MH[hi, ai].copy()
+    # known absences (availability.py) only change the next round's games: by later rounds most
+    # players are back, and the team profiles will have caught up with the rest
+    first = todo.sort_values("utc_date").iloc[0]
+    nxt = ((todo["phase"] == first["phase"]) & (todo["round"] == first["round"])).to_numpy()
+    out = AV.absences(season, pd.to_datetime(todo["utc_date"], utc=True).min().floor("D"))
+    cost = np.array([sum(a.cost for a in out.get(t, [])) for t in teams])
+    base[nxt] -= cost[hi[nxt]] - cost[ai[nxt]]
     shift = rng.normal(0, STRENGTH_SD, (sims, n))
     margin = base + shift[:, hi] - shift[:, ai] + rng.normal(0, M.MARGIN_SD, (sims, len(base)))
     home_won = margin > 0
@@ -232,6 +240,6 @@ def render_projections(season: str, seasons: list[str]) -> str | None:
   uncertain, and every game adds noise with a {M.MARGIN_SD}-point standard deviation. Ties in wins are broken by
   head-to-head wins among the tied teams, then point difference. Play-in: 7 v 8 (winner is 7th), the loser hosts the
   winner of 9 v 10 for 8th. Playoffs: best of five, games 1, 2 and 5 at the higher seed. Final Four on a neutral court.
-  Injuries are not included. Built by <code>python -m elstats refresh</code>.</p>
+  Known absences (see the Predictions page) lower a team's chances in the next round's games only. Built by <code>python -m elstats refresh</code>.</p>
 </footer>"""
     return R.page(f"Season projections · EuroLeague {R.season_label(season)}", body, depth=1)
