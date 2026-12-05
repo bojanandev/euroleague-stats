@@ -43,3 +43,14 @@ def test_predictions_page():
     assert f"Round {int(games['round'].iloc[0])} predictions" in html
     assert html.count('class="pcard"') == len(games)
     assert "Key matchup" in html and "Player to watch" in html
+
+
+def test_projections_add_up():
+    from elstats import projections as PJ
+    S = PJ.simulate("E2026", sims=500, seed=1)
+    T = S["teams"]
+    assert len(T) == 20
+    assert math.isclose(sum(t["title"] for t in T), 1) and math.isclose(sum(t["ff"] for t in T), 4)
+    assert math.isclose(sum(t["playoffs"] for t in T), 8) and math.isclose(sum(t["top6"] for t in T), 6)
+    for t in T:
+        assert t["w"] <= t["proj_w"] <= t["w"] + S["left"] and math.isclose(t["pos"].sum(), 1)

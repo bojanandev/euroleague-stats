@@ -261,6 +261,13 @@ main[data-team] > section:first-child > h2:first-child { border-top: 0; margin-t
 .ptable tbody th { text-transform: none; font-size: 0.8rem; }
 .ptable td.num { text-align: left; }
 
+@media (min-width: 901px) {  /* eight tabs: keep the bar on one line, the tabs scroll if they must */
+  .site-bar { flex-wrap: nowrap; column-gap: 12px; } .site-name { white-space: nowrap; flex: none; }
+  .tabs { min-width: 0; } .tabs a { padding-left: 8px; padding-right: 8px; } .theme-switch { flex: none; }
+}
+td.pj { min-width: 3.2em; } td.pj-strong { color: #fff; font-weight: 600; }
+table.pj-grid { font-size: 0.8rem; } table.pj-grid th, table.pj-grid td { padding: 4px 5px; }
+table.pj-grid td.pj { min-width: 2.6em; } th.pj-po { border-bottom: 3px solid var(--zone-po); } th.pj-pi { border-bottom: 3px solid var(--zone-pi); }
 svg.chart .tr-bar { fill: var(--accent); opacity: 0.8; } svg.chart .tr-bar.recon { opacity: 0.35; }
 svg.chart .mark:hover .tr-bar, svg.chart .mark:focus .tr-bar { opacity: 1; }
 svg.chart .tr-run { fill: none; stroke: var(--ink); stroke-width: 2; }
