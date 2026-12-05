@@ -12,6 +12,7 @@
     site/<season>/team-<CODE>[-shots].html   one team's player stats and shot chart tabs (see clubs.py)
     site/<season>/data/*.js            player and shot rows shared by the team pages
     site/<season>/predictions.html     the next round: win chances, key matchups (see predictions.py)
+    site/<season>/projections.html     the rest of the season simulated: final standings, playoff and Final Four odds
     site/assets/site.css, site.js      shared styling, tooltips and table sorting
     site/assets/{standings,players,teams,shots}.js   the season pages' tables and charts
 
@@ -30,6 +31,7 @@ from . import report as R
 from . import clubs as CL
 from . import players as PL
 from . import predictions as PR
+from . import projections as PJ
 from . import shots as SH
 from . import standings as ST
 from . import teams as T
@@ -91,7 +93,7 @@ def build_season_pages(seasons: list[str] | None = None, site_dir: Path | None =
             log.info("wrote %s", out)
         written += CL.build(season, on_disk, site_dir)
         if season == on_disk[-1]:  # the next round's predictions, latest season only
-            for name, render in (("predictions.html", PR.render_predictions),):
+            for name, render in (("predictions.html", PR.render_predictions), ("projections.html", PJ.render_projections)):
                 out = site_dir / season / name
                 html = render(season, on_disk)
                 if html is None:
@@ -419,6 +421,14 @@ main[data-team] > section:first-child > h2:first-child { border-top: 0; margin-t
 .ptable { font-size: 0.84rem; } .ptable th, .ptable td { padding: 5px 6px; white-space: normal; }
 .ptable tbody th { text-transform: none; font-size: 0.8rem; }
 .ptable td.num { text-align: left; }
+
+@media (min-width: 901px) {  /* eight tabs: keep the bar on one line, the tabs scroll if they must */
+  .site-bar { flex-wrap: nowrap; column-gap: 12px; } .site-name { white-space: nowrap; flex: none; }
+  .tabs { min-width: 0; } .tabs a { padding-left: 8px; padding-right: 8px; } .theme-switch { flex: none; }
+}
+td.pj { min-width: 3.2em; } td.pj-strong { color: #fff; font-weight: 600; }
+table.pj-grid { font-size: 0.8rem; } table.pj-grid th, table.pj-grid td { padding: 4px 5px; }
+table.pj-grid td.pj { min-width: 2.6em; } th.pj-po { border-bottom: 3px solid var(--zone-po); } th.pj-pi { border-bottom: 3px solid var(--zone-pi); }
 
 @media (max-width: 600px) {
   body { font-size: 14px; }
