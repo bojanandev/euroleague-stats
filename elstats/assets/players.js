@@ -77,6 +77,10 @@
       case 'creb': return S.coreb + S.cdreb;
       case 'cfgm': return S.cfg2m + S.cfg3m;
       case 'cfga': return S.cfg2a + S.cfg3a;
+      case 'afgm': return S.a2m + S.a3m;                        // assisted makes
+      case 'u2m': return S.fg2m - S.a2m;                        // unassisted makes
+      case 'u3m': return S.fg3m - S.a3m;
+      case 'ufgm': return S.fg2m + S.fg3m - S.a2m - S.a3m;
       default: return S[k];
     }
   }
@@ -100,6 +104,9 @@
     cftp: function (S) { return 100 * div(S.cftm, S.cfta); },
     cts: function (S) { return 100 * div(S.cpts, 2 * (x(S, 'cfga') + 0.44 * S.cfta)); },
     cwp: function (S) { return 100 * div(S.cw, S.cgp); },
+    ufgp: function (S) { return 100 * div(x(S, 'ufgm'), x(S, 'fgm')); },   // share of his makes that were unassisted
+    a2p: function (S) { return 100 * div(S.a2m, S.fg2m); },                // share of 2PM / 3PM that were assisted
+    a3p: function (S) { return 100 * div(S.a3m, S.fg3m); },
   };
 
   // ---------------------------------------------------------------- formatting
@@ -133,6 +140,14 @@
       ['cblk', 'BLK', 'ccount'], ['cpm', '+/−', 'csigned', 'Plus-minus in clutch time']],
   };
   if (C.cmin === undefined) delete VIEWS.clutch;
+  // creation: who makes his own shot. Assisted = a teammate's assist was logged on the make
+  VIEWS.creation = COMMON.concat([['fgm', 'FGM', 'count'], ['afgm', 'AST\u2019D', 'count', 'Assisted field goals made'],
+    ['ufgm', 'UNAST', 'count', 'Unassisted field goals made: he created the shot himself'],
+    ['ufgp', 'UNAST%', 'pct', 'Share of his field goals made that were unassisted'],
+    ['fg2m', '2PM', 'count'], ['u2m', 'UNAST 2PM', 'count', 'Unassisted 2-pointers made'], ['a2p', 'AST\u2019D 2PM%', 'pct', 'Share of his 2-pointers made that were assisted'],
+    ['fg3m', '3PM', 'count'], ['u3m', 'UNAST 3PM', 'count', 'Unassisted 3-pointers made'], ['a3p', 'AST\u2019D 3PM%', 'pct', 'Share of his 3-pointers made that were assisted'],
+    ['ast', 'AST', 'count', 'Assists he gave']]);
+  if (C.a2m === undefined) delete VIEWS.creation;
   function value(S, col) {  // number used for sorting and display
     const k = col[0], kind = col[2];
     if (kind === 'int') return S[k];
@@ -171,7 +186,7 @@
     if (state.view === 'clutch') list = list.filter(clutchOk);
     const cols = VIEWS[state.view];
     if (!state.sort || !cols.some(function (c) { return c[0] === state.sort; })) {
-      state.sort = { basic: 'pts', shooting: 'fgm', advanced: 'usg', clutch: 'cpts' }[state.view];
+      state.sort = { basic: 'pts', shooting: 'fgm', advanced: 'usg', clutch: 'cpts', creation: 'ufgm' }[state.view];
       state.desc = true;
     }
     const sc = cols.find(function (c) { return c[0] === state.sort; });
@@ -235,12 +250,13 @@
     ['oreb', 'Offensive rebounds', 'count'], ['fd', 'Fouls drawn', 'count'], ['pm', 'Plus-minus', 'signed'],
     ['ts', 'TS%', 'pct'], ['efg', 'eFG%', 'pct'], ['fg3p', '3P%', 'pct'], ['ftp', 'FT%', 'pct'],
     ['usg', 'USG%', 'pct'], ['asttov', 'Assist to turnover ratio', 'ratio'], ['pts40', 'Points per 40 minutes', 'rate'],
-    ['pir40', 'PIR per 40 minutes', 'rate']].concat(C.cmin === undefined ? [] : [
+    ['pir40', 'PIR per 40 minutes', 'rate']].concat(C.a2m === undefined ? [] : [
+    ['ufgm', 'Unassisted field goals', 'count'], ['ufgp', 'Share of makes unassisted', 'pct']]).concat(C.cmin === undefined ? [] : [
     ['cpts', 'Clutch points', 'ccount'], ['cpm', 'Clutch plus-minus', 'csigned'], ['cts', 'Clutch TS%', 'pct'],
     ['cwp', 'Team win % in his clutch games', 'pct']]);
   // shooting leaders need volume: [attempt stat, per game, label]
   const VOLUME = { ts: ['fga', 3, 'FGA'], efg: ['fga', 3, 'FGA'], fg3p: ['fg3a', 2, '3PA'], ftp: ['fta', 1.5, 'FTA'],
-    usg: ['fga', 1, 'FGA'] };
+    usg: ['fga', 1, 'FGA'], ufgp: ['fgm', 2, 'FGM'] };
   function el(tag, attrs, txt) {
     const e = document.createElementNS(NS, tag);
     Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
