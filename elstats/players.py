@@ -24,7 +24,7 @@ def player_game_rows(season: str) -> dict:
     pb = pb[pb["minutes"] > 0].rename(columns={"fouls_drawn": "fd", "plus_minus": "pm"})
     pa = R.load("player_advanced", season)[["game_code", "team_code", "player_id", "usage_poss", "team_usage_poss_on"]]
     tb = R.load("team_boxscores", season)[["game_code", "team_code", "won"]]
-    g = R.load("games", season)[["game_code", "utc_date"]]
+    g = R.load("games", season)[["game_code", "utc_date", "home_code", "away_code", "home_score", "away_score"]]
     d = (pb.merge(pa, on=["game_code", "team_code", "player_id"], how="left")
            .merge(tb, on=["game_code", "team_code"], how="left")
            .merge(g, on="game_code", how="left")
@@ -35,10 +35,15 @@ def player_game_rows(season: str) -> dict:
     teams = sorted(d["team_code"].unique())
     tid = {t: i for i, t in enumerate(teams)}
     phases = [p for p in PHASES if p in set(d["phase"])]
-    cols = ["p", "t", "phase", "round", "home", "won", "start", "min", "upos", "tupos"] + STATS
+    # the games they appear in, for the player card's game log: [date, home team, away team, home pts, away pts]
+    gl = g[g["game_code"].isin(set(d["game_code"]))].sort_values(["utc_date", "game_code"])
+    gid = {c: i for i, c in enumerate(gl["game_code"])}
+    games_list = [[f"{pd.Timestamp(r.utc_date):%Y-%m-%d}", tid.get(r.home_code, -1), tid.get(r.away_code, -1),
+                   int(r.home_score), int(r.away_score)] for r in gl.itertuples(index=False)]
+    cols = ["p", "t", "g", "phase", "round", "home", "won", "start", "min", "upos", "tupos"] + STATS
     rows = []
     for r in d.itertuples(index=False):
-        rows.append([pid[r.player_id], tid[r.team_code], phases.index(r.phase), int(r.round), int(r.is_home),
+        rows.append([pid[r.player_id], tid[r.team_code], gid[r.game_code], phases.index(r.phase), int(r.round), int(r.is_home),
                      int(bool(r.won)), int(bool(r.is_starter)), round(float(r.minutes), 2),
                      round(float(r.usage_poss), 2) if pd.notna(r.usage_poss) else 0,
                      round(float(r.team_usage_poss_on), 2) if pd.notna(r.team_usage_poss_on) else 0]
@@ -48,10 +53,35 @@ def player_game_rows(season: str) -> dict:
     return {
         "season": season, "label": R.season_label(season), "cols": cols, "rows": rows,
         "players": [R.player_label(n) for n in players.values],
+        "ids": list(players.index),
+        "bio": bios(season, list(players.index)),
+        "games": games_list,
         "teams": [[t, R.team_label(t, names)] for t in teams],
         "phases": [[p, PHASES[p]] for p in phases],
         "last": f"{pd.Timestamp(d['utc_date'].max()):%Y-%m-%d}" if len(d) else "",
     }
+
+
+POSITIONS = {"Guard": "G", "Forward": "F", "Center": "C"}
+
+
+def bios(season: str, ids: list[str]) -> list[list]:
+    """Per player: [position G/F/C or "", height in cm or 0, birth date or "", country or ""]."""
+    try:
+        pp = R.load("people", season)
+    except Exception:  # the roster table is optional (older data folders lack it)
+        pp = pd.DataFrame()
+    by = {r.player_id: r for r in pp.itertuples(index=False)} if len(pp) else {}
+    out = []
+    for i in ids:
+        r = by.get(i)
+        if r is None:
+            out.append(["", 0, "", ""])
+            continue
+        out.append([POSITIONS.get(r.position, ""), int(r.height_cm) if pd.notna(r.height_cm) and r.height_cm else 0,
+                    str(r.birth_date) if pd.notna(r.birth_date) and r.birth_date else "",
+                    r.country if isinstance(r.country, str) else ""])
+    return out
 
 
 def render_players(season: str, seasons: list[str]) -> str:
@@ -68,7 +98,8 @@ def render_players(season: str, seasons: list[str]) -> str:
 </header>
 {main_html(opts)}
 <script type="application/json" id="player-data">{blob}</script>
-<script defer src="../assets/players.js"></script>"""
+<script defer src="../assets/players.js"></script>
+<script defer src="../assets/playercard.js"></script>"""
     return R.page(f"Player stats · EuroLeague {R.season_label(season)}", body, depth=1)
 
 

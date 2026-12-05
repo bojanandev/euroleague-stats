@@ -3,6 +3,7 @@
 Layout on disk (``DATA_DIR`` defaults to ``./data``)::
 
     data/raw/<season>/games.json                    schedule & results (always re-fetched)
+    data/raw/<season>/people.json                   club rosters with positions (always re-fetched)
     data/raw/<season>/standings/<round>.json        standings after each regular-season round
     data/raw/<season>/{boxscore,pbp,shots}/<game_code>.json
     data/processed/<season>/<table>.parquet         clean tables, one file per season
@@ -32,7 +33,7 @@ log = logging.getLogger("elstats")
 DATA_DIR = Path(os.environ.get("ELSTATS_DATA_DIR", "data"))
 BASE_TABLES = ["games", "team_boxscores", "player_boxscores", "play_by_play", "shots", "standings"]
 ADVANCED_TABLES = ["team_advanced", "player_advanced", "team_form", "player_season"]
-TABLES = BASE_TABLES + ADVANCED_TABLES
+TABLES = BASE_TABLES + ADVANCED_TABLES + ["people"]
 
 
 def raw_dir(season: str) -> Path:
@@ -102,6 +103,10 @@ def fetch_season(
     games_raw = client.games(season)
     write_json(rdir / "games.json", games_raw)
     games = T.games_table(games_raw)
+    try:  # rosters change during the season (signings), so re-read them every run
+        write_json(rdir / "people.json", client.people(season))
+    except Exception as e:
+        log.warning("%s rosters: %s", season, e)
     played = games[games["played"]]
     if rounds:
         played = played[played["round"].isin(rounds)]
@@ -219,6 +224,8 @@ def build_season(season: str) -> dict[str, int]:
             tables[name] = df[front + [c for c in df.columns if c not in front]]
 
     tables.update(A.build(tables))
+    if (rdir / "people.json").exists():  # otherwise keep the table already on disk
+        tables["people"] = T.people_table(read_json(rdir / "people.json"), season)
 
     out = processed_dir(season)
     out.mkdir(parents=True, exist_ok=True)
@@ -239,6 +246,17 @@ def played_codes(season: str) -> set[int]:
         return set()
     g = pd.read_parquet(path, columns=["game_code", "played"])
     return set(g.loc[g["played"], "game_code"].astype(int))
+
+
+def update_people(client: Client, season: str) -> int:
+    """Fetch one season's rosters and rewrite only its people table (no game feeds needed)."""
+    raw = client.people(season)
+    write_json(raw_dir(season) / "people.json", raw)
+    df = T.people_table(raw, season)
+    out = processed_dir(season)
+    out.mkdir(parents=True, exist_ok=True)
+    df.to_parquet(out / "people.parquet", index=False)
+    return len(df)
 
 
 def refresh(client: Client, season: str | None = None, workers: int = 3) -> tuple[str, int]:
