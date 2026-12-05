@@ -58,6 +58,7 @@
     ['ts', 'TS%', function (S) { return 100 * div(S.pts, 2 * (S.fga + 0.44 * S.fta)); }, 1, true, function (S) { return S.fga >= 2 * S.g; }],
     ['fg3p', '3P%', function (S) { return 100 * div(S.fg3m, S.fg3a); }, 1, true, function (S) { return S.fg3a >= S.g; }],
     ['ftp', 'FT%', function (S) { return 100 * div(S.ftm, S.fta); }, 1, true, function (S) { return S.fta >= 15; }],
+    ['ufgp', 'Unassisted %', function (S) { return 100 * div(S.fgm - S.a2m - S.a3m, S.fgm); }, 0, true, function (S) { return S.a2m !== undefined && S.fgm >= S.g; }],
     ['usg', 'USG%', function (S) { return 100 * div(S.upos, S.tupos); }],
     ['asttov', 'AST/TOV', function (S) { return div(S.ast, S.tov); }, 2, true, function (S) { return S.ast + S.tov >= 10; }],
   ];
