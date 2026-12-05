@@ -6,6 +6,22 @@
   const D = JSON.parse(document.getElementById('standings-data').textContent);
   const $ = function (id) { return document.getElementById(id); };
   const short = function (t) { return (D.teams[t] || {}).short || t; };
+  // the team's name with its crest in front: both theme versions when the club has a dark one (see site.css)
+  function teamCell(t) {
+    const span = document.createElement('span');
+    span.className = 'team-cell';
+    const logo = (D.teams[t] || {}).logo || [];
+    [[logo[0], logo[1] ? ' crest-light' : ''], [logo[1], ' crest-dark']].forEach(function (x) {
+      if (!x[0]) return;
+      const img = document.createElement('img');
+      img.className = 'crest row-logo' + x[1];
+      img.src = x[0]; img.alt = ''; img.width = 20; img.height = 20; img.loading = 'lazy';
+      img.onerror = function () { img.style.visibility = 'hidden'; };
+      span.appendChild(img);
+    });
+    span.appendChild(document.createTextNode(short(t)));
+    return span;
+  }
   const PO = D.zones[0], PI = D.zones[1];
   const rounds = Array.from(new Set(D.table.map(function (r) { return r[0]; }))).sort(function (a, b) { return a - b; });
   const last = rounds[rounds.length - 1];
@@ -181,8 +197,8 @@
         }
         if (i !== nameCol) td.className = 'num';
         if (c[2] === 'form') { td.appendChild(form(r.l5)); return; }
-        td.textContent = c[2](r);
-        if (c[0] === 't') td.title = (D.teams[r.t] || {}).name || r.t;
+        if (c[0] === 't') { td.appendChild(teamCell(r.t)); td.title = (D.teams[r.t] || {}).name || r.t; }
+        else td.textContent = c[2](r);
         if (/^sos/.test(c[0]) && r.left) {
           const k = c[0] === 'sos' ? r.left : Math.min(r.left, c[0] === 'sos5' ? 5 : 10);
           td.title = k + (k === 1 ? ' game' : ' games') + (c[0] === 'sos' ? ' left' : '');

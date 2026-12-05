@@ -28,7 +28,12 @@ def test_team_pages(tmp_path: Path):
     first = clubs.index('class="card tcard"')
     logos = CL.crests("E2026")
     if logos:  # crests.json is fetched by refresh
-        assert f'<img class="tcard-logo" src="{logos["MAD"]}"' in clubs
+        assert f'<img class="crest tcard-logo" src="{logos["MAD"]}"' in clubs
+    dark = CL.crests("E2026", dark=True)
+    for code, url in dark.items():  # clubs with a dark-background crest get both, the theme picks one
+        assert f'<img class="crest tcard-logo crest-light" src="{logos[code]}"' in clubs
+        assert f'<img class="crest tcard-logo crest-dark" src="{url}"' in clubs
+
     leader = CL.club_table("E2026")[0]["code"]
     assert clubs.index(f'href="team-{leader}.html"') == clubs.index('href="team-', first)
     page = (out / "team-MAD.html").read_text()
@@ -41,4 +46,12 @@ def test_team_pages(tmp_path: Path):
     assert 'url=standings.html' in (out / "clubs.html").read_text()  # old Teams tab redirects
     assert 'clubs.html' not in (out / "teams.html").read_text()  # no Teams tab any more
     assert 'href="standings.html">← All teams' in page and 'aria-current="page">Standings' in page
+    assert '"logo":["' in clubs  # the Detailed table gets each team's crests
     assert "race-chart" not in clubs and 'data-mode="detailed"' in clubs and 'id="st-table"' in clubs
+
+
+def test_logo_html():
+    assert 'crest-light' not in CL.logo_html("a.png")
+    two = CL.logo_html("a.png", "b.png", cls="row-logo", size=20)
+    assert 'class="crest row-logo crest-light" src="a.png"' in two and 'class="crest row-logo crest-dark" src="b.png"' in two
+    assert CL.logo_html(None).startswith("<span")

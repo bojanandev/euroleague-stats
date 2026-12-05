@@ -209,8 +209,18 @@ svg.chart .halo { paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
 .team-cards { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); margin-top: 12px; }
 .tcard-head { display: flex; align-items: center; gap: 6px; }
 .tcard-logo { width: 28px; height: 28px; object-fit: contain; flex: none; border-radius: 6px; }
-:root[data-theme="dark"] img.tcard-logo { background: #f6f6f4; padding: 2px; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) img.tcard-logo { background: #f6f6f4; padding: 2px; } }
+.row-logo { width: 20px; height: 20px; object-fit: contain; flex: none; border-radius: 4px; }
+.team-cell { display: inline-flex; align-items: center; gap: 6px; }
+/* crests: clubs with a dark-background version swap to it; the rest sit on a light tile in dark mode */
+img.crest-dark { display: none; }
+:root[data-theme="dark"] img.crest-light { display: none; }
+:root[data-theme="dark"] img.crest-dark { display: inline-block; }
+:root[data-theme="dark"] img.crest:not(.crest-light):not(.crest-dark) { background: #f6f6f4; padding: 2px; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) img.crest-light { display: none; }
+  :root:not([data-theme="light"]) img.crest-dark { display: inline-block; }
+  :root:not([data-theme="light"]) img.crest:not(.crest-light):not(.crest-dark) { background: #f6f6f4; padding: 2px; }
+}
 .tcard-head .card-title { flex: 1; }
 .tcard-rec { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 .tcard-foot { margin-top: 8px; min-height: 1.2em; }
