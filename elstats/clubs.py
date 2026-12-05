@@ -25,32 +25,34 @@ from . import standings as ST
 from .teams import team_game_rows
 
 
-# Club colours for the Teams page tiles: (main, accent). The tile is filled with the main colour, the
+# Club colours for the Teams page tiles: (main, accent). Source: whatcoloristhis.com/teams/euroleague
+# (main = the club's first listed colour, accent = its second; Bayern uses its blue). BER, BES, DUB and
+# HTA are not on that page, so theirs are our own pick. The tile is filled with the main colour, the
 # accent is a stripe along its top, and the text colour is picked for contrast. A club missing here gets
 # a plain tile. Codes are the EuroLeague club codes, which stay the same across seasons.
 TEAM_COLORS = {
-    "ASV": ("#111111", "#ffffff"),  # LDLC ASVEL
+    "ASV": ("#00563f", "#ffffff"),  # LDLC ASVEL
     "BAR": ("#a50044", "#004d98"),  # Barcelona
-    "BAS": ("#b50e22", "#002d72"),  # Baskonia
+    "BAS": ("#002d72", "#ed1c24"),  # Baskonia
     "BER": ("#ffd500", "#003da5"),  # ALBA Berlin
     "BES": ("#111111", "#ffffff"),  # Besiktas
     "DUB": ("#0b1f3a", "#c9a227"),  # Dubai
     "HTA": ("#e30613", "#ffffff"),  # Hapoel Tel Aviv
-    "IST": ("#00519e", "#e30a17"),  # Anadolu Efes
-    "MAD": ("#ffffff", "#5d2e8c"),  # Real Madrid
-    "MCO": ("#d6001c", "#ffffff"),  # Monaco
-    "MIL": ("#e2001a", "#111111"),  # Olimpia Milano
+    "IST": ("#003da5", "#ffffff"),  # Anadolu Efes
+    "MAD": ("#ffffff", "#b49759"),  # Real Madrid
+    "MCO": ("#e63312", "#ffffff"),  # Monaco
+    "MIL": ("#ed1c24", "#ffffff"),  # Olimpia Milano
     "MUN": ("#dc052d", "#0066b2"),  # Bayern
-    "OLY": ("#c8102e", "#ffffff"),  # Olympiacos
-    "PAM": ("#f37021", "#111111"),  # Valencia
-    "PAN": ("#007a33", "#ffffff"),  # Panathinaikos
-    "PAR": ("#111111", "#ffffff"),  # Partizan
-    "PRS": ("#1a1a1a", "#e6007e"),  # Paris
-    "RED": ("#d2001e", "#ffffff"),  # Crvena Zvezda
-    "TEL": ("#ffd200", "#0038a8"),  # Maccabi Tel Aviv
-    "ULK": ("#002b5c", "#ffed00"),  # Fenerbahce
-    "VIR": ("#111111", "#ffffff"),  # Virtus Bologna
-    "ZAL": ("#006a44", "#ffffff"),  # Zalgiris
+    "OLY": ("#e2231b", "#ffffff"),  # Olympiacos
+    "PAM": ("#f47920", "#000000"),  # Valencia
+    "PAN": ("#007a3d", "#ffffff"),  # Panathinaikos
+    "PAR": ("#000000", "#ffffff"),  # Partizan
+    "PRS": ("#101820", "#b49759"),  # Paris
+    "RED": ("#e2231b", "#ffffff"),  # Crvena Zvezda
+    "TEL": ("#ffd800", "#004a99"),  # Maccabi Tel Aviv
+    "ULK": ("#ffed00", "#00205b"),  # Fenerbahce
+    "VIR": ("#000000", "#ffffff"),  # Virtus Bologna
+    "ZAL": ("#007a3d", "#ffffff"),  # Zalgiris
 }
 
 

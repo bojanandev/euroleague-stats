@@ -26,8 +26,8 @@ def test_team_pages(tmp_path: Path):
     clubs = (out / "clubs.html").read_text()
     assert 'href="team-MAD.html"' in clubs and "Offense" in clubs
     first = clubs.index('class="card tcard')
-    assert 'style="--tc:#ffffff;--tc-accent:#5d2e8c;--tc-ink:#111111"' in clubs  # Real Madrid: white tile, dark text
-    assert CL.team_style("ULK").endswith('--tc-ink:#ffffff"') and CL.team_style("XXX") == ""
+    assert 'style="--tc:#ffffff;--tc-accent:#b49759;--tc-ink:#111111"' in clubs  # Real Madrid: white tile, dark text
+    assert CL.team_style("PAN").endswith('--tc-ink:#ffffff"') and CL.team_style("XXX") == ""
     leader = CL.club_table("E2026")[0]["code"]
     assert clubs.index(f'href="team-{leader}.html"') == clubs.index('href="team-', first)
     page = (out / "team-MAD.html").read_text()
