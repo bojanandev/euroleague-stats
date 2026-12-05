@@ -84,6 +84,10 @@ class Client:
             f"{API_V3}/competitions/{COMPETITION}/seasons/{season}/rounds/{round_number}/basicstandings"
         )
 
+    def clubs(self, season: str) -> dict:
+        """The season's clubs, with names and crest image URLs (images.crest)."""
+        return self.get_json(f"{API_V2}/competitions/{COMPETITION}/seasons/{season}/clubs")
+
     def people(self, season: str) -> dict:
         """Everyone registered with a club this season: players (type J) with position, height, birth date."""
         url = f"{API_V2}/competitions/{COMPETITION}/seasons/{season}/people"

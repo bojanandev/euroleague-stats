@@ -4,6 +4,7 @@ Layout on disk (``DATA_DIR`` defaults to ``./data``)::
 
     data/raw/<season>/games.json                    schedule & results (always re-fetched)
     data/raw/<season>/people.json                   club rosters with positions (always re-fetched)
+    data/processed/<season>/crests.json             club code -> crest (logo) image URL
     data/raw/<season>/standings/<round>.json        standings after each regular-season round
     data/raw/<season>/{boxscore,pbp,shots}/<game_code>.json
     data/processed/<season>/<table>.parquet         clean tables, one file per season
@@ -107,6 +108,10 @@ def fetch_season(
         write_json(rdir / "people.json", client.people(season))
     except Exception as e:
         log.warning("%s rosters: %s", season, e)
+    try:
+        update_crests(client, season)
+    except Exception as e:
+        log.warning("%s crests: %s", season, e)
     played = games[games["played"]]
     if rounds:
         played = played[played["round"].isin(rounds)]
@@ -246,6 +251,18 @@ def played_codes(season: str) -> set[int]:
         return set()
     g = pd.read_parquet(path, columns=["game_code", "played"])
     return set(g.loc[g["played"], "game_code"].astype(int))
+
+
+def update_crests(client: Client, season: str) -> dict[str, str]:
+    """Fetch the season's club crests and write data/processed/<season>/crests.json (code -> image URL)."""
+    raw = client.clubs(season)
+    clubs = raw.get("data", raw) if isinstance(raw, dict) else raw
+    crests = {c["code"]: c["images"]["crest"] for c in clubs if (c.get("images") or {}).get("crest")}
+    if crests:
+        out = processed_dir(season)
+        out.mkdir(parents=True, exist_ok=True)
+        write_json(out / "crests.json", dict(sorted(crests.items())))
+    return crests
 
 
 def update_people(client: Client, season: str) -> int:
