@@ -217,7 +217,7 @@ def render_predictions(season: str, seasons: list[str]) -> str | None:
   <h1>Round {P['round']} predictions</h1>
   <p class="meta">EuroLeague {R.season_label(season)} {escape(phase)} · {len(P['games'])} games ·
     from games through {(P['before'] - pd.Timedelta(days=1)):%Y-%m-%d}</p>
-  <nav class="toc"><a href="#games">Games</a><a href="#record">Model record</a></nav>
+  <nav class="toc"><a href="#games">Games</a><a href="#record">Model record</a><a href="simulation.html">Simulated box scores</a></nav>
 </header>
 <main>
 <section id="games">

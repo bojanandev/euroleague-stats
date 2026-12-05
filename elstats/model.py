@@ -1,4 +1,4 @@
-"""Game model behind the predictions page.
+"""Game model shared by the predictions and simulation pages.
 
 For every team it builds a profile from the games played before a cut-off date: recency-weighted
 totals (each game counts half as much as one ``HALF_LIFE`` games newer), topped up early in a

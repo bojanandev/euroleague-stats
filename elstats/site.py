@@ -12,6 +12,7 @@
     site/<season>/team-<CODE>[-shots].html   one team's player stats and shot chart tabs (see clubs.py)
     site/<season>/data/*.js            player and shot rows shared by the team pages
     site/<season>/predictions.html     the next round: win chances, key matchups (see predictions.py)
+    site/<season>/simulation.html      the next round played 10,000 times: box scores (see simulation.py)
     site/assets/site.css, site.js      shared styling, tooltips and table sorting
     site/assets/{standings,players,teams,shots}.js   the season pages' tables and charts
 
@@ -30,6 +31,7 @@ from . import report as R
 from . import clubs as CL
 from . import players as PL
 from . import predictions as PR
+from . import simulation as SIM
 from . import shots as SH
 from . import standings as ST
 from . import teams as T
@@ -90,8 +92,8 @@ def build_season_pages(seasons: list[str] | None = None, site_dir: Path | None =
             written.append(out)
             log.info("wrote %s", out)
         written += CL.build(season, on_disk, site_dir)
-        if season == on_disk[-1]:  # the next round's predictions, latest season only
-            for name, render in (("predictions.html", PR.render_predictions),):
+        if season == on_disk[-1]:  # the next round: predictions and simulation, latest season only
+            for name, render in (("predictions.html", PR.render_predictions), ("simulation.html", SIM.render_simulation)):
                 out = site_dir / season / name
                 html = render(season, on_disk)
                 if html is None:
@@ -405,6 +407,11 @@ main[data-team] > section:first-child > h2:first-child { border-top: 0; margin-t
 .ptable { font-size: 0.84rem; } .ptable th, .ptable td { padding: 5px 6px; white-space: normal; }
 .ptable tbody th { text-transform: none; font-size: 0.8rem; }
 .ptable td.num { text-align: left; }
+svg.margin-hist { max-width: 560px; }
+svg.chart .hbar.up { fill: var(--up); } svg.chart .hbar.down { fill: var(--down); }
+svg.chart .mark:hover .hbar { fill: var(--ink); }
+table.simbox td:first-child { white-space: nowrap; }
+.simgame h2 { margin-top: 48px; }
 
 @media (max-width: 600px) {
   body { font-size: 14px; }
