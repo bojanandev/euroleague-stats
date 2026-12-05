@@ -1,15 +1,15 @@
-// Standings page: official table by round, computed home / away / last-N tables, race chart.
+// Standings page: team cards (Teams view, default) or the Detailed view: official table by round and
+// computed home / away / last-N tables. The view is kept in the URL hash (#detailed).
 // Data comes from <script id="standings-data">, written by elstats/standings.py.
 (function () {
   'use strict';
   const D = JSON.parse(document.getElementById('standings-data').textContent);
   const $ = function (id) { return document.getElementById(id); };
-  const NS = 'http://www.w3.org/2000/svg';
   const short = function (t) { return (D.teams[t] || {}).short || t; };
   const PO = D.zones[0], PI = D.zones[1];
   const rounds = Array.from(new Set(D.table.map(function (r) { return r[0]; }))).sort(function (a, b) { return a - b; });
   const last = rounds[rounds.length - 1];
-  const state = { round: last, view: 'official', sort: null, desc: false, follow: '' };
+  const state = { round: last, view: 'official', sort: null, desc: false };
 
   function official(n) {  // [team, pos, w, l, pf, pa, home, away, last10, last5]
     return D.table.filter(function (r) { return r[0] === n; }).map(function (r) {
@@ -195,72 +195,30 @@
     $('table-note').textContent = views[state.view] + (off ? '' : ' Ranked by wins, then point difference.') + ' Click a column to sort.';
   }
 
-  // ---------------------------------------------------------------- race chart
-  function el(tag, attrs, text) {
-    const e = document.createElementNS(NS, tag);
-    Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
-    if (text !== undefined) e.textContent = text;
-    return e;
-  }
-  function renderRace() {
-    const teams = Object.keys(D.teams), nT = teams.length;
-    const w = 720, ml = 30, mr = 130, mt = 10, mb = 34, rowH = 20, h = mt + mb + rowH * (nT - 1);
-    const n0 = rounds[0], n1 = last;
-    const sx = function (r) { return ml + (n1 === n0 ? 0.5 : (r - n0) / (n1 - n0)) * (w - ml - mr); };
-    const sy = function (p) { return mt + (p - 1) * rowH; };
-    const pos = {};  // team -> round -> row
-    D.table.forEach(function (r) { (pos[r[1]] = pos[r[1]] || {})[r[0]] = r; });
-    let follow;
-    if (state.follow) follow = [state.follow];
-    else follow = official(state.round).filter(function (r) { return r.pos <= 4; }).map(function (r) { return r.t; });
-    const s = el('svg', { class: 'chart race', viewBox: '0 0 ' + w + ' ' + h, role: 'img', 'aria-label': 'Position by round' });
-    s.appendChild(el('rect', { class: 'band po', x: ml - 8, y: sy(1) - rowH / 2, width: w - ml - mr + 16, height: rowH * PO }));
-    s.appendChild(el('rect', { class: 'band pi', x: ml - 8, y: sy(PO + 1) - rowH / 2, width: w - ml - mr + 16, height: rowH * (PI - PO) }));
-    for (let p = 1; p <= nT; p++) s.appendChild(el('text', { class: 'tick', x: ml - 12, y: sy(p), 'text-anchor': 'end', dy: '0.32em' }, p));
-    const step = rounds.length > 20 ? 5 : rounds.length > 10 ? 2 : 1;
-    rounds.forEach(function (r) {
-      if ((r - n0) % step && r !== n1) return;
-      s.appendChild(el('text', { class: 'tick', x: sx(r), y: h - mb + 22, 'text-anchor': 'middle' }, r));
-    });
-    s.appendChild(el('text', { class: 'axis-label', x: (ml + w - mr) / 2, y: h - 2, 'text-anchor': 'middle' }, 'Round'));
-    s.appendChild(el('line', { class: 'ref', x1: sx(state.round), x2: sx(state.round), y1: mt - 8, y2: h - mb + 8 }));
-    const order = teams.filter(function (t) { return follow.indexOf(t) < 0; }).concat(follow);
-    order.forEach(function (t) {
-      const hi = follow.indexOf(t) >= 0;
-      const g = el('g', { class: 'line' + (hi ? ' hi' : '') });
-      const pts = rounds.filter(function (r) { return pos[t] && pos[t][r]; });
-      g.appendChild(el('polyline', { class: 'track', points: pts.map(function (r) { return sx(r) + ',' + sy(pos[t][r][2]); }).join(' ') }));
-      pts.forEach(function (r) {
-        const row = pos[t][r];
-        const m = el('g', { class: 'mark', tabindex: '0', 'data-tip': short(t) + ' after round ' + r + ': ' + row[2] +
-          (row[2] === 1 ? 'st' : row[2] === 2 ? 'nd' : row[2] === 3 ? 'rd' : 'th') + ', ' + row[3] + '–' + row[4] });
-        m.appendChild(el('circle', { class: 'hit', cx: sx(r), cy: sy(row[2]), r: 8 }));
-        m.appendChild(el('circle', { class: 'dot', cx: sx(r), cy: sy(row[2]), r: hi ? 4 : 2.5 }));
-        g.appendChild(m);
-      });
-      const end = pts[pts.length - 1];
-      if (end !== undefined) {
-        g.appendChild(el('text', { class: 'name' + (hi ? ' strong' : ''), x: sx(end) + 10, y: sy(pos[t][end][2]), dy: '0.32em' },
-          short(t)));
-      }
-      g.addEventListener('click', function () { state.follow = t; $('r-team').value = t; renderRace(); });
-      s.appendChild(g);
-    });
-    const box = $('race-chart');
-    box.textContent = '';
-    const wrap = document.createElement('div'); wrap.className = 'chart-wrap';
-    wrap.appendChild(s);
-    box.appendChild(wrap);
-  }
-
   // ---------------------------------------------------------------- controls
   const rsel = $('f-round');
   rounds.slice().reverse().forEach(function (r) {
     const o = document.createElement('option'); o.value = r; o.textContent = r + (r === last ? ' (latest)' : '');
     rsel.appendChild(o);
   });
-  rsel.addEventListener('change', function () { state.round = +rsel.value; renderTable(); renderRace(); });
-  $('season-pick').addEventListener('change', function (e) { window.location.href = e.target.value; });
+  rsel.addEventListener('change', function () { state.round = +rsel.value; renderTable(); });
+  $('season-pick').addEventListener('change', function (e) { window.location.href = e.target.value + window.location.hash; });
+
+  // Teams / Detailed switch
+  function setMode(mode, push) {
+    const detailed = mode === 'detailed';
+    $('teams').hidden = detailed;
+    $('detailed').hidden = !detailed;
+    document.querySelectorAll('[data-mode]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-mode') === mode));
+    });
+    if (push) history.replaceState(null, '', detailed ? '#detailed' : location.pathname + location.search);
+  }
+  document.querySelectorAll('[data-mode]').forEach(function (b) {
+    b.addEventListener('click', function () { setMode(b.getAttribute('data-mode'), true); });
+  });
+  window.addEventListener('hashchange', function () { setMode(location.hash === '#detailed' ? 'detailed' : 'teams'); });
+  setMode(location.hash === '#detailed' ? 'detailed' : 'teams');
   document.querySelectorAll('[data-view]').forEach(function (b) {
     b.addEventListener('click', function () {
       state.view = b.getAttribute('data-view');
@@ -268,13 +226,6 @@
       renderTable();
     });
   });
-  const tsel = $('r-team');
-  Object.keys(D.teams).sort(function (a, b) { return short(a).localeCompare(short(b)); }).forEach(function (t) {
-    const o = document.createElement('option'); o.value = t; o.textContent = short(t); tsel.appendChild(o);
-  });
-  tsel.addEventListener('change', function () { state.follow = tsel.value; renderRace(); });
-
   if (!rounds.length) { $('table-note').textContent = 'No standings yet.'; return; }
   renderTable();
-  renderRace();
 })();

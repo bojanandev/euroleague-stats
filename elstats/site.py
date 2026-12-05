@@ -5,10 +5,10 @@
     site/<season>/round-<nn>.html      one page per round (see report.py)
     site/<season>/rounds.json          headline facts per round, used to build the index
     site/<season>/teams.html           team stats: table and charts with filters (see teams.py)
-    site/<season>/standings.html       standings by round, splits and race chart (see standings.py)
+    site/<season>/standings.html       team cards (default) and the detailed table by round, with splits (see standings.py)
     site/<season>/players.html         player stats: table, leaders and usage chart (see players.py)
     site/<season>/shots.html           shot chart: hot spots, zones or every shot, by team (see shots.py)
-    site/<season>/clubs.html           Teams: team cards in standings order, linking to each team's page
+    site/<season>/clubs.html           redirect to standings.html (the old Teams tab)
     site/<season>/team-<CODE>[-shots].html   one team's player stats and shot chart tabs (see clubs.py)
     site/<season>/data/*.js            player and shot rows shared by the team pages
     site/<season>/predictions.html     the next round: win chances, key matchups (see predictions.py)
@@ -386,16 +386,6 @@ svg.chart .bar.flat { stroke: var(--base); }
 }
 .crumbs a[aria-current] { color: var(--ink); text-decoration: none; font-weight: 600; }
 .sw.zone-po { background: var(--zone-po); border-radius: 2px; } .sw.zone-pi { background: var(--zone-pi); border-radius: 2px; }
-svg.race .band.po { fill: var(--zone-po); opacity: 0.08; } svg.race .band.pi { fill: var(--zone-pi); opacity: 0.12; }
-svg.race .track { fill: none; stroke: var(--base); stroke-width: 1.5; opacity: 0.45; }
-svg.race .dot { fill: var(--base); stroke: none; opacity: 0.6; }
-svg.race .line.hi .track { stroke: var(--accent); stroke-width: 2.5; opacity: 1; }
-svg.race .line.hi .dot { fill: var(--accent); opacity: 1; stroke: var(--bg); stroke-width: 1.5; }
-svg.race .line { cursor: pointer; }
-svg.race .line:hover .track { stroke: var(--ink); opacity: 1; stroke-width: 2.5; }
-svg.race .line:hover .dot { fill: var(--ink); opacity: 1; }
-svg.race .name { fill: var(--ink-2); font-size: 11px; }
-svg.race .name.strong { fill: var(--ink); font-weight: 600; }
 svg.chart .halo { paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
 
 .team-cards { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); margin-top: 12px; }

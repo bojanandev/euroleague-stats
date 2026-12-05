@@ -1,7 +1,9 @@
-"""Teams section: ``site/<season>/clubs.html`` and one page per team.
+"""Team cards on the standings page, and one page per team.
 
-    site/<season>/clubs.html               every team as a card, in standings order, with its
-                                           offensive, defensive and net rating ranks
+    team_cards()                           every team as a card, in standings order, with its
+                                           offensive, defensive and net rating ranks: the default
+                                           (Teams) view of the standings page (see standings.py)
+    site/<season>/clubs.html               redirect to standings.html (the old Teams tab)
     site/<season>/team-<CODE>.html         the team's page: player stats tab (default)
     site/<season>/team-<CODE>-shots.html   the team's page: shot chart tab
     site/<season>/team-<CODE>-lineups.html the team's page: lineups and on/off tab (see lineups.py)
@@ -114,7 +116,9 @@ def _ranks(t: dict, n: int) -> str:
             + _rank("Net", t.get("net", float("nan")), t.get("net_rank"), n, sign=True) + "</div>")
 
 
-def render_clubs(season: str, seasons: list[str]) -> str:
+def team_cards(season: str, prefix: str = "") -> str:
+    """The Teams view of the standings page: every team as a card, in standings order, linking to its page.
+    ``prefix`` is the path from the page to the season folder ("" on site/<season>/, "<season>/" on the home page)."""
     teams = club_table(season)
     logos = crests(season)
     n = len(teams)
@@ -123,37 +127,30 @@ def render_clubs(season: str, seasons: list[str]) -> str:
         pos = t.get("pos")
         rec = f'{t["w"]}–{t["l"]}' if pos else ""
         cards.append(
-            f'<a class="card tcard" href="{club_file(t["code"])}">'
+            f'<a class="card tcard" href="{prefix}{club_file(t["code"])}">'
             f'<div class="tcard-head"><span class="pos {_zone(pos)}">{pos or "–"}</span>'
             f'{_logo(logos.get(t["code"]))}<span class="card-title">{escape(t["short"])}</span><span class="tcard-rec">{rec}</span></div>'
             f'{_ranks(t, n)}<div class="tcard-foot">{_form(t.get("form"))}</div></a>')
-    opts = "".join(f'<option value="../{s}/clubs.html"{" selected" if s == season else ""}>'
-                   f'{R.season_label(s)}</option>' for s in sorted(seasons, reverse=True))
-    rnd = teams[0]["round"] if teams else None
-    meta = f"{n} teams in standings order" + (f", after round {rnd}" if rnd else "")
-    body = f"""
-{R.tabs("Teams", up="../", season=season)}
-<header class="page-head">
-  <h1>EuroLeague {R.season_label(season)} teams</h1>
-  <p class="meta">{escape(meta)}</p>
-</header>
-<main>
-<div class="controls">
-  <label>Season <select id="season-pick" onchange="location.href=this.value">{opts}</select></label>
-</div>
-<div class="legend"><span><i class="sw zone-po"></i>Playoffs (1–{R.DIRECT_PLAYOFF})</span>
+    return f"""<div class="legend"><span><i class="sw zone-po"></i>Playoffs (1–{R.DIRECT_PLAYOFF})</span>
   <span><i class="sw zone-pi"></i>Play-in ({R.DIRECT_PLAYOFF + 1}–{R.PLAY_IN})</span>
   <span><i class="sw good"></i>Top 4</span><span><i class="sw bad"></i>Bottom 4</span></div>
 <div class="cards team-cards">{''.join(cards)}</div>
-<p class="muted">Pick a team for its player stats and shot chart.</p>
-</main>
-<footer>
-  <p>Offense = ORTG, points scored per 100 possessions. Defense = DRTG, points allowed per 100 possessions (lower is
+<p class="muted">Pick a team for its player stats, shot chart and lineups.</p>"""
+
+
+CARDS_NOTE = """Offense = ORTG, points scored per 100 possessions. Defense = DRTG, points allowed per 100 possessions (lower is
   better, so #1 is the best defense). Net = ORTG − DRTG. Ratings and ranks use regular-season games, from summed
-  totals. Possessions = FGA + 0.44 × FTA − OREB + TOV, averaged with the opponent's estimate for each game.
-  Built from the official EuroLeague box scores by <code>python -m elstats refresh</code>.</p>
-</footer>"""
-    return R.page(f"Teams · EuroLeague {R.season_label(season)}", body, depth=1)
+  totals. Possessions = FGA + 0.44 × FTA − OREB + TOV, averaged with the opponent's estimate for each game."""
+
+
+def render_clubs(season: str, seasons: list[str]) -> str:
+    """clubs.html was the Teams tab; its cards now open the standings page. Kept as a redirect so old links work."""
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Teams · EuroLeague {R.season_label(season)}</title>
+<meta http-equiv="refresh" content="0; url=standings.html">
+<link rel="canonical" href="standings.html"></head>
+<body><p>The teams are on the <a href="standings.html">standings page</a> now.</p></body></html>
+"""
 
 
 def _team_head(season: str, t: dict, n: int, tab: str, seasons_with: list[str]) -> str:
@@ -171,9 +168,9 @@ def _team_head(season: str, t: dict, n: int, tab: str, seasons_with: list[str]) 
     subtabs = "".join(f'<a href="{club_file(t["code"], k)}"{cur if k == tab else ""}>{label}</a>'
                       for k, label in (("players", "Player stats"), ("shots", "Shot chart"), ("lineups", "Lineups")))
     return f"""
-{R.tabs("Teams", up="../", season=season)}
+{R.tabs("Standings", up="../", season=season)}
 <header class="page-head">
-  <nav class="crumbs"><a href="clubs.html">← All teams</a></nav>
+  <nav class="crumbs"><a href="standings.html">← All teams</a></nav>
   <h1>{escape(t["short"])} <span class="muted">{R.season_label(season)}</span></h1>
   <p class="meta">{escape(" · ".join(bits))} {_form(t.get("form"))}</p>
   {_ranks(t, n)}
