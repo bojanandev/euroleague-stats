@@ -77,6 +77,7 @@
       case 'creb': return S.coreb + S.cdreb;
       case 'cfgm': return S.cfg2m + S.cfg3m;
       case 'cfga': return S.cfg2a + S.cfg3a;
+      case 'ws': return S.ows + S.dws;
       default: return S[k];
     }
   }
@@ -100,6 +101,7 @@
     cftp: function (S) { return 100 * div(S.cftm, S.cfta); },
     cts: function (S) { return 100 * div(S.cpts, 2 * (x(S, 'cfga') + 0.44 * S.cfta)); },
     cwp: function (S) { return 100 * div(S.cw, S.cgp); },
+    ws40: function (S) { return 40 * div(S.ows + S.dws, S.min); },
   };
 
   // ---------------------------------------------------------------- formatting
@@ -133,6 +135,12 @@
       ['cblk', 'BLK', 'ccount'], ['cpm', '+/−', 'csigned', 'Plus-minus in clutch time']],
   };
   if (C.cmin === undefined) delete VIEWS.clutch;
+  // value: win shares, the wins he produced (Basketball-Reference's method, game by game)
+  VIEWS.value = COMMON.concat([['ows', 'OWS', 'ws', 'Offensive win shares'], ['dws', 'DWS', 'ws', 'Defensive win shares'],
+    ['ws', 'WS', 'ws', 'Win shares: wins he produced, offense plus defense'],
+    ['ws40', 'WS/40', 'ws40', 'Win shares per 40 minutes; 0.090 is about average'],
+    ['pts', 'PTS', 'count'], ['pir', 'PIR', 'count', 'Performance index rating']]);
+  if (C.ows === undefined) delete VIEWS.value;
   function value(S, col) {  // number used for sorting and display
     const k = col[0], kind = col[2];
     if (kind === 'int') return S[k];
@@ -157,6 +165,8 @@
     if (kind === 'cmin') return state.unit === 'total' ? f1(v, 0) : clock(v);
     if (col[0] === 'min') return state.unit === 'total' ? f1(v, 0) : clock(v);
     if (kind === 'ratio') return f1(v, 2);
+    if (kind === 'ws') return f1(v, state.unit === 'game' ? 3 : 2);
+    if (kind === 'ws40') return f1(v, 3);
     const d = state.unit === 'total' && /^c?(count|signed)$/.test(kind) ? 0 : 1;
     const t = f1(v, d);
     return /signed$/.test(kind) && v > 0 ? '+' + t : t;
@@ -171,7 +181,7 @@
     if (state.view === 'clutch') list = list.filter(clutchOk);
     const cols = VIEWS[state.view];
     if (!state.sort || !cols.some(function (c) { return c[0] === state.sort; })) {
-      state.sort = { basic: 'pts', shooting: 'fgm', advanced: 'usg', clutch: 'cpts' }[state.view];
+      state.sort = { basic: 'pts', shooting: 'fgm', advanced: 'usg', clutch: 'cpts', value: 'ws' }[state.view];
       state.desc = true;
     }
     const sc = cols.find(function (c) { return c[0] === state.sort; });
@@ -235,7 +245,8 @@
     ['oreb', 'Offensive rebounds', 'count'], ['fd', 'Fouls drawn', 'count'], ['pm', 'Plus-minus', 'signed'],
     ['ts', 'TS%', 'pct'], ['efg', 'eFG%', 'pct'], ['fg3p', '3P%', 'pct'], ['ftp', 'FT%', 'pct'],
     ['usg', 'USG%', 'pct'], ['asttov', 'Assist to turnover ratio', 'ratio'], ['pts40', 'Points per 40 minutes', 'rate'],
-    ['pir40', 'PIR per 40 minutes', 'rate']].concat(C.cmin === undefined ? [] : [
+    ['pir40', 'PIR per 40 minutes', 'rate']].concat(C.ows === undefined ? [] : [['ws', 'Win shares', 'ws'],
+    ['ws40', 'Win shares per 40 minutes', 'ws40']]).concat(C.cmin === undefined ? [] : [
     ['cpts', 'Clutch points', 'ccount'], ['cpm', 'Clutch plus-minus', 'csigned'], ['cts', 'Clutch TS%', 'pct'],
     ['cwp', 'Team win % in his clutch games', 'pct']]);
   // shooting leaders need volume: [attempt stat, per game, label]
@@ -259,7 +270,7 @@
     const w = document.createElement('div'); w.className = 'chart-wrap'; w.appendChild(svg); parent.appendChild(w);
   }
   function unitLabel(kind) {
-    if (!/^c?(count|signed)$/.test(kind)) return '';
+    if (!/^(c?(count|signed)|ws)$/.test(kind)) return '';
     return { game: ' per game', total: ' (totals)', per40: ' per 40 minutes' }[state.unit];
   }
   function renderLeaders(list) {
@@ -280,7 +291,8 @@
         '; per game means per clutch game. ' : '') + 'Bars start at zero. The dashed line is the average of all ' + pts.length +
       ' players who pass the filters. Hover or tap a bar for details.';
     if (!top.length) { $('leaders').textContent = 'No players pass the filters.'; return; }
-    const d = L[2] === 'ratio' ? 2 : /^c?(count|signed)$/.test(L[2]) && state.unit === 'total' ? 0 : 1;
+    const d = L[2] === 'ratio' ? 2 : L[2] === 'ws40' ? 3 : L[2] === 'ws' ? (state.unit === 'game' ? 3 : 2) :
+      /^c?(count|signed)$/.test(L[2]) && state.unit === 'total' ? 0 : 1;
     const rowH = 24, ml = 210, mr = 56, mt = 8, mb = 30, w = 720, h = mt + mb + rowH * top.length;
     const lo = Math.min(0, top[top.length - 1].v, avg), hi = Math.max(top[0].v, avg, 0) || 1;
     const sx = function (v) { return ml + (v - lo) / (hi - lo) * (w - ml - mr); };
@@ -413,6 +425,7 @@
     document.querySelectorAll('[data-' + attr + ']').forEach(function (b) {
       b.addEventListener('click', function () {
         state[attr] = b.getAttribute('data-' + attr);
+        if (attr === 'view') state.sort = null;  // each view opens on its own default sort
         document.querySelectorAll('[data-' + attr + ']').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
         $('unit-seg').hidden = state.view === 'advanced';
         render();

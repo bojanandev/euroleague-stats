@@ -13,6 +13,7 @@ from html import escape
 import pandas as pd
 
 from . import clutch as K
+from . import winshares as WS
 from . import report as R
 from .teams import PHASES
 
@@ -41,7 +42,8 @@ def player_game_rows(season: str) -> dict:
     gid = {c: i for i, c in enumerate(gl["game_code"])}
     games_list = [[f"{pd.Timestamp(r.utc_date):%Y-%m-%d}", tid.get(r.home_code, -1), tid.get(r.away_code, -1),
                    int(r.home_score), int(r.away_score)] for r in gl.itertuples(index=False)]
-    cols = ["p", "t", "g", "phase", "round", "home", "won", "start", "min", "upos", "tupos"] + STATS
+    cols = ["p", "t", "g", "phase", "round", "home", "won", "start", "min", "upos", "tupos"] + STATS + WS.COLS
+    ws = {(r.game_code, r.team_code, r.player_id): r for r in WS.player_games(season).itertuples(index=False)}
     rows = []
     keys = []
     for r in d.itertuples(index=False):
@@ -50,7 +52,8 @@ def player_game_rows(season: str) -> dict:
                      int(bool(r.won)), int(bool(r.is_starter)), round(float(r.minutes), 2),
                      round(float(r.usage_poss), 2) if pd.notna(r.usage_poss) else 0,
                      round(float(r.team_usage_poss_on), 2) if pd.notna(r.team_usage_poss_on) else 0]
-                    + [int(getattr(r, c)) for c in STATS])
+                    + [int(getattr(r, c)) for c in STATS]
+                    + ([round(float(ws[keys[-1]].ows), 3), round(float(ws[keys[-1]].dws), 3)] if keys[-1] in ws else [0, 0]))
     games = R.load("games", season)
     names = dict(zip(games["home_code"], games["home_name"])) | dict(zip(games["away_code"], games["away_name"]))
     return {
@@ -153,6 +156,7 @@ def main_html(opts: str, team: str | None = None) -> str:
       <button type="button" data-view="shooting" aria-pressed="false">Shooting</button>
       <button type="button" data-view="advanced" aria-pressed="false">Advanced</button>
       <button type="button" data-view="clutch" aria-pressed="false" title="Last 5 minutes of the 4th quarter and overtime, score within 5">Clutch</button>
+      <button type="button" data-view="value" aria-pressed="false" title="Win shares: how many wins he produced">Value</button>
     </div>
     <div class="seg" role="group" aria-label="Units" id="unit-seg">
       <button type="button" data-unit="game" aria-pressed="true">Per game</button>
@@ -191,7 +195,9 @@ def main_html(opts: str, team: str | None = None) -> str:
   on court: (FGA + 0.44 × FTA + TOV) ÷ the team's total while he played. TS% = PTS ÷ (2 × (FGA + 0.44 × FTA)).
   eFG% = (FGM + 0.5 × 3PM) ÷ FGA. FT rate = FTA per 100 FGA. Clutch time is the last 5 minutes of the 4th quarter
   and all of overtime while the score is within 5 points; clutch minutes and plus-minus come from who was on the court in the
-  play-by-play. All rates come from summed totals over the
+  play-by-play. Win shares (WS) estimate the wins a player produced, offense (OWS) plus defense (DWS),
+  following Basketball-Reference's method with EuroLeague averages, game by game; a team's win shares add up to
+  about its wins. WS/40 = win shares per 40 minutes (about 0.090 is average). All rates come from summed totals over the
   selected games. Built from the official EuroLeague box scores by <code>python -m elstats refresh</code>.</p>
 </footer>"""
 
