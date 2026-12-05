@@ -13,6 +13,7 @@ from html import escape
 import pandas as pd
 
 from . import clutch as K
+from . import onoff as OO
 from . import report as R
 from .teams import PHASES
 
@@ -41,7 +42,9 @@ def player_game_rows(season: str) -> dict:
     gid = {c: i for i, c in enumerate(gl["game_code"])}
     games_list = [[f"{pd.Timestamp(r.utc_date):%Y-%m-%d}", tid.get(r.home_code, -1), tid.get(r.away_code, -1),
                    int(r.home_score), int(r.away_score)] for r in gl.itertuples(index=False)]
-    cols = ["p", "t", "g", "phase", "round", "home", "won", "start", "min", "upos", "tupos"] + STATS
+    cols = ["p", "t", "g", "phase", "round", "home", "won", "start", "min", "upos", "tupos"] + STATS + OO.COLS
+    on_rows, team_rows = OO.player_games(season)
+    on = {(r.game_code, r.team_code, r.player_id): r for r in on_rows.itertuples(index=False)}
     rows = []
     keys = []
     for r in d.itertuples(index=False):
@@ -50,7 +53,8 @@ def player_game_rows(season: str) -> dict:
                      int(bool(r.won)), int(bool(r.is_starter)), round(float(r.minutes), 2),
                      round(float(r.usage_poss), 2) if pd.notna(r.usage_poss) else 0,
                      round(float(r.team_usage_poss_on), 2) if pd.notna(r.team_usage_poss_on) else 0]
-                    + [int(getattr(r, c)) for c in STATS])
+                    + [int(getattr(r, c)) for c in STATS]
+                    + on_values(on.get(keys[-1])))
     games = R.load("games", season)
     names = dict(zip(games["home_code"], games["home_name"])) | dict(zip(games["away_code"], games["away_name"]))
     return {
@@ -63,7 +67,17 @@ def player_game_rows(season: str) -> dict:
         "phases": [[p, PHASES[p]] for p in phases],
         "last": f"{pd.Timestamp(d['utc_date'].max()):%Y-%m-%d}" if len(d) else "",
         "clutch": clutch_rows(season, keys),
+        # the whole game for each team, for on/off: [game, team, points, allowed, possessions]
+        "teamgames": [[gid[r.game_code], tid[r.team_code], int(r.tpts), int(r.topp), round(float(r.tposs), 1)]
+                      for r in team_rows.itertuples(index=False) if r.game_code in gid and r.team_code in tid],
     }
+
+
+def on_values(r) -> list:
+    """A player's on-court points, points allowed and possessions in one game (zeros when the stints miss him)."""
+    if r is None:
+        return [0, 0, 0]
+    return [int(r.opts), int(r.oopp), round(float(r.oposs), 1)]
 
 
 def clutch_rows(season: str, keys: list[tuple]) -> dict:
@@ -153,6 +167,7 @@ def main_html(opts: str, team: str | None = None) -> str:
       <button type="button" data-view="shooting" aria-pressed="false">Shooting</button>
       <button type="button" data-view="advanced" aria-pressed="false">Advanced</button>
       <button type="button" data-view="clutch" aria-pressed="false" title="Last 5 minutes of the 4th quarter and overtime, score within 5">Clutch</button>
+      <button type="button" data-view="onoff" aria-pressed="false" title="His team's net rating with him on the court and on the bench">On/off</button>
     </div>
     <div class="seg" role="group" aria-label="Units" id="unit-seg">
       <button type="button" data-unit="game" aria-pressed="true">Per game</button>
@@ -191,7 +206,9 @@ def main_html(opts: str, team: str | None = None) -> str:
   on court: (FGA + 0.44 × FTA + TOV) ÷ the team's total while he played. TS% = PTS ÷ (2 × (FGA + 0.44 × FTA)).
   eFG% = (FGM + 0.5 × 3PM) ÷ FGA. FT rate = FTA per 100 FGA. Clutch time is the last 5 minutes of the 4th quarter
   and all of overtime while the score is within 5 points; clutch minutes and plus-minus come from who was on the court in the
-  play-by-play. All rates come from summed totals over the
+  play-by-play. On/off: the team's points scored and allowed per 100 possessions with him on the court
+  (ON) and on the bench (OFF) in the games he played, from the lineups built from the play-by-play; SWING = ON NET −
+  OFF NET. All rates come from summed totals over the
   selected games. Built from the official EuroLeague box scores by <code>python -m elstats refresh</code>.</p>
 </footer>"""
 

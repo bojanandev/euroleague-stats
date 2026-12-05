@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Monaco player stats · EuroLeague 2025-26</title>
 <script>try{var t=localStorage.getItem('elstats-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
-<link rel="stylesheet" href="../assets/site.css?v=ab6a47c4e8">
-<script defer src="../assets/site.js?v=ab6a47c4e8"></script>
+<link rel="stylesheet" href="../assets/site.css?v=3fea584ce7">
+<script defer src="../assets/site.js?v=3fea584ce7"></script>
 </head>
 <body>
 
@@ -44,6 +44,7 @@
       <button type="button" data-view="shooting" aria-pressed="false">Shooting</button>
       <button type="button" data-view="advanced" aria-pressed="false">Advanced</button>
       <button type="button" data-view="clutch" aria-pressed="false" title="Last 5 minutes of the 4th quarter and overtime, score within 5">Clutch</button>
+      <button type="button" data-view="onoff" aria-pressed="false" title="His team's net rating with him on the court and on the bench">On/off</button>
     </div>
     <div class="seg" role="group" aria-label="Units" id="unit-seg">
       <button type="button" data-unit="game" aria-pressed="true">Per game</button>
@@ -82,12 +83,14 @@
   on court: (FGA + 0.44 × FTA + TOV) ÷ the team's total while he played. TS% = PTS ÷ (2 × (FGA + 0.44 × FTA)).
   eFG% = (FGM + 0.5 × 3PM) ÷ FGA. FT rate = FTA per 100 FGA. Clutch time is the last 5 minutes of the 4th quarter
   and all of overtime while the score is within 5 points; clutch minutes and plus-minus come from who was on the court in the
-  play-by-play. All rates come from summed totals over the
+  play-by-play. On/off: the team's points scored and allowed per 100 possessions with him on the court
+  (ON) and on the bench (OFF) in the games he played, from the lineups built from the play-by-play; SWING = ON NET −
+  OFF NET. All rates come from summed totals over the
   selected games. Built from the official EuroLeague box scores by <code>python -m elstats refresh</code>.</p>
 </footer>
-<script defer src="data/players.js?v=49d3520dad"></script>
-<script defer src="../assets/players.js?v=ab6a47c4e8"></script>
-<script defer src="../assets/playercard.js?v=ab6a47c4e8"></script>
+<script defer src="data/players.js?v=352340664e"></script>
+<script defer src="../assets/players.js?v=3fea584ce7"></script>
+<script defer src="../assets/playercard.js?v=3fea584ce7"></script>
 <div id="tip" role="tooltip" hidden></div>
 </body>
 </html>
