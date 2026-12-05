@@ -14,6 +14,7 @@
     site/<season>/predictions.html     the next round: win chances, key matchups (see predictions.py)
     site/<season>/projections.html     the rest of the season simulated: final standings, playoff and Final Four odds
     site/<season>/tracker.html         how the published predictions did, round by round (see tracker.py)
+    site/<season>/simulation.html      the next round played 10,000 times: box scores (see simulation.py); hidden, see SHOW_SIMULATION
     site/assets/site.css, site.js      shared styling, tooltips and table sorting
     site/assets/{standings,players,teams,shots}.js   the season pages' tables and charts
 
@@ -33,12 +34,16 @@ from . import clubs as CL
 from . import players as PL
 from . import predictions as PR
 from . import projections as PJ
+from . import simulation as SIM
 from . import shots as SH
 from . import standings as ST
 from . import teams as T
 from . import tracker as TR
 
 log = logging.getLogger("elstats")
+
+# The simulation page (simulation.py) is built only when this is True (then add it to report.tabs). Hidden for now (bojan, 2026-12-05).
+SHOW_SIMULATION = False
 
 SITE_DIR = Path(os.environ.get("ELSTATS_SITE_DIR", "site"))
 
@@ -96,8 +101,13 @@ def build_season_pages(seasons: list[str] | None = None, site_dir: Path | None =
         written += CL.build(season, on_disk, site_dir)
         if season == on_disk[-1]:  # the next round's predictions, their track record and the projections, latest season only
             TR.record(season)
-            for name, render in (("predictions.html", PR.render_predictions), ("tracker.html", TR.render_tracker),
-                                 ("projections.html", PJ.render_projections)):
+            pages = [("predictions.html", PR.render_predictions), ("tracker.html", TR.render_tracker),
+                     ("projections.html", PJ.render_projections)]
+            if SHOW_SIMULATION:
+                pages.append(("simulation.html", SIM.render_simulation))
+            else:
+                (site_dir / season / "simulation.html").unlink(missing_ok=True)
+            for name, render in pages:
                 out = site_dir / season / name
                 html = render(season, on_disk)
                 if html is None:
@@ -425,6 +435,11 @@ main[data-team] > section:first-child > h2:first-child { border-top: 0; margin-t
 .ptable { font-size: 0.84rem; } .ptable th, .ptable td { padding: 5px 6px; white-space: normal; }
 .ptable tbody th { text-transform: none; font-size: 0.8rem; }
 .ptable td.num { text-align: left; }
+svg.margin-hist { max-width: 560px; }
+svg.chart .hbar.up { fill: var(--up); } svg.chart .hbar.down { fill: var(--down); }
+svg.chart .mark:hover .hbar { fill: var(--ink); }
+table.simbox td:first-child { white-space: nowrap; }
+.simgame h2 { margin-top: 48px; }
 
 @media (min-width: 901px) {  /* eight tabs: keep the bar on one line, the tabs scroll if they must */
   .site-bar { flex-wrap: nowrap; column-gap: 12px; } .site-name { white-space: nowrap; flex: none; }

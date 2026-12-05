@@ -260,6 +260,11 @@ main[data-team] > section:first-child > h2:first-child { border-top: 0; margin-t
 .ptable { font-size: 0.84rem; } .ptable th, .ptable td { padding: 5px 6px; white-space: normal; }
 .ptable tbody th { text-transform: none; font-size: 0.8rem; }
 .ptable td.num { text-align: left; }
+svg.margin-hist { max-width: 560px; }
+svg.chart .hbar.up { fill: var(--up); } svg.chart .hbar.down { fill: var(--down); }
+svg.chart .mark:hover .hbar { fill: var(--ink); }
+table.simbox td:first-child { white-space: nowrap; }
+.simgame h2 { margin-top: 48px; }
 
 @media (min-width: 901px) {  /* eight tabs: keep the bar on one line, the tabs scroll if they must */
   .site-bar { flex-wrap: nowrap; column-gap: 12px; } .site-name { white-space: nowrap; flex: none; }

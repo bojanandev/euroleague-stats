@@ -134,7 +134,7 @@ python -m pytest
 
 ## Season pages: standings and team stats
 
-The site has six tabs, plus Predictions while the season has games ahead: **Standings** (the home page,
+The site has six tabs, plus Predictions and Projections while the season has games ahead: **Standings** (the home page,
 `site/index.html`, shows the latest season), **Teams**, **Player stats**, **Team stats**, **Shot chart** and **Round reports**
 (`site/rounds.html`). Each season has a standings page (`site/<season>/standings.html`), a player
 stats page (`players.html`), a team stats page (`teams.html`) and a shot chart (`shots.html`). `refresh` rebuilds the current season's
@@ -172,6 +172,12 @@ Predictions (`predictions.html`, latest season only, the next round):
   prior), expected points per 100 blending ratings with the four-factor style matchup, a home edge,
   and a normal margin. A **Model record** section shows how it did this season and last round,
   each game predicted only from the games before it.
+
+Simulation (`simulation.html`, hidden for now: set `SHOW_SIMULATION = True` in `elstats/site.py` to build and link it): every game of the next round played 10,000 times, possession by
+possession and player by player (`elstats/simulation.py`). Win %, average score with an 80% range,
+overtime %, a final-margin chart, and both teams' average box scores (minutes, points, rebounds,
+assists, steals, blocks, turnovers, 2P / 3P / FT), with the chance of 20+ points and of being the
+team's top scorer. Average points are tuned to match the predictions page.
 
 Player stats:
 

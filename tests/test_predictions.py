@@ -1,4 +1,4 @@
-"""Game model and predictions page on the committed tables."""
+"""Game model, predictions page and simulation on the committed tables."""
 import math
 
 import numpy as np
@@ -7,6 +7,7 @@ import pandas as pd
 from elstats import model as M
 from elstats import predictions as PR
 from elstats import report as R
+from elstats import simulation as SIM
 
 
 def _profiles():
@@ -43,6 +44,20 @@ def test_predictions_page():
     assert f"Round {int(games['round'].iloc[0])} predictions" in html
     assert html.count('class="pcard"') == len(games)
     assert "Key matchup" in html and "Player to watch" in html
+
+
+def test_simulation_matches_model_points(monkeypatch):
+    monkeypatch.setattr(SIM, "RUNS", 2000)
+    P = PR.predict_round("E2026")
+    x = P["games"][0]
+    S = SIM.simulate_game(x["m"], P["prof"], "E2026", P["before"], seed=7)
+    assert abs(S["hp"].mean() - x["m"].pts["home"]) < 1.5
+    assert abs(S["ap"].mean() - x["m"].pts["away"]) < 1.5
+    assert not np.any(S["hp"] == S["ap"])  # overtime settles every run
+    for side, pts in (("home", S["hp"]), ("away", S["ap"])):
+        assert math.isclose(sum(p["pts"] for p in S[side]["players"]), pts.mean(), rel_tol=1e-6)
+        assert math.isclose(sum(p["min"] for p in S[side]["players"]), 200 * (1 + S["ot"] / 8), rel_tol=0.05)
+    assert abs(S["p_home"] - x["m"].p_home) < 0.1
 
 
 def test_projections_add_up():
