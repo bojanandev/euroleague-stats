@@ -25,51 +25,6 @@ from . import standings as ST
 from .teams import team_game_rows
 
 
-# Club colours for the Teams page tiles: (main, accent). The tile is filled with the main colour, the
-# accent is a stripe along its top, and the text colour is picked for contrast. A club missing here gets
-# a plain tile. Codes are the EuroLeague club codes, which stay the same across seasons.
-TEAM_COLORS = {
-    "ASV": ("#111111", "#ffffff"),  # LDLC ASVEL
-    "BAR": ("#a50044", "#004d98"),  # Barcelona
-    "BAS": ("#b50e22", "#002d72"),  # Baskonia
-    "BER": ("#ffd500", "#003da5"),  # ALBA Berlin
-    "BES": ("#111111", "#ffffff"),  # Besiktas
-    "DUB": ("#0b1f3a", "#c9a227"),  # Dubai
-    "HTA": ("#e30613", "#ffffff"),  # Hapoel Tel Aviv
-    "IST": ("#00519e", "#e30a17"),  # Anadolu Efes
-    "MAD": ("#ffffff", "#5d2e8c"),  # Real Madrid
-    "MCO": ("#d6001c", "#ffffff"),  # Monaco
-    "MIL": ("#e2001a", "#111111"),  # Olimpia Milano
-    "MUN": ("#dc052d", "#0066b2"),  # Bayern
-    "OLY": ("#c8102e", "#ffffff"),  # Olympiacos
-    "PAM": ("#f37021", "#111111"),  # Valencia
-    "PAN": ("#007a33", "#ffffff"),  # Panathinaikos
-    "PAR": ("#111111", "#ffffff"),  # Partizan
-    "PRS": ("#1a1a1a", "#e6007e"),  # Paris
-    "RED": ("#d2001e", "#ffffff"),  # Crvena Zvezda
-    "TEL": ("#ffd200", "#0038a8"),  # Maccabi Tel Aviv
-    "ULK": ("#002b5c", "#ffed00"),  # Fenerbahce
-    "VIR": ("#111111", "#ffffff"),  # Virtus Bologna
-    "ZAL": ("#006a44", "#ffffff"),  # Zalgiris
-}
-
-
-def _lum(hex_: str) -> float:
-    """WCAG relative luminance of a #rrggbb colour."""
-    c = [int(hex_[i:i + 2], 16) / 255 for i in (1, 3, 5)]
-    c = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
-    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
-
-
-def team_style(code: str) -> str:
-    """Inline CSS variables that colour a team tile, or "" for a club without colours."""
-    if code not in TEAM_COLORS:
-        return ""
-    main, accent = TEAM_COLORS[code]
-    ink = "#111111" if _lum(main) > 0.179 else "#ffffff"  # whichever of black / white contrasts more
-    return f' style="--tc:{main};--tc-accent:{accent};--tc-ink:{ink}"'
-
-
 def club_file(code: str, tab: str = "players") -> str:
     return f"team-{code}.html" if tab == "players" else f"team-{code}-{tab}.html"
 
@@ -152,8 +107,7 @@ def render_clubs(season: str, seasons: list[str]) -> str:
         pos = t.get("pos")
         rec = f'{t["w"]}–{t["l"]}' if pos else ""
         cards.append(
-            f'<a class="card tcard{" tc" if t["code"] in TEAM_COLORS else ""}" href="{club_file(t["code"])}"'
-            f'{team_style(t["code"])}>'
+            f'<a class="card tcard" href="{club_file(t["code"])}">'
             f'<div class="tcard-head"><span class="pos {_zone(pos)}">{pos or "–"}</span>'
             f'<span class="card-title">{escape(t["short"])}</span><span class="tcard-rec">{rec}</span></div>'
             f'{_ranks(t, n)}<div class="tcard-foot">{_form(t.get("form"))}</div></a>')
