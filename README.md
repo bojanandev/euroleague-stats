@@ -80,7 +80,8 @@ picked up again on the next run.
 `refresh` finishes by writing a web page for the latest complete round to
 `site/<season>/round-<nn>.html` and updating the round list at `site/rounds.html`. Pages are plain
 HTML with interactive charts (hover or tap a mark for details, click a table column to sort) and
-follow the system's light or dark mode. Open `site/index.html` locally, or see the published copy
+follow the system's light or dark mode until you flip the switch at the top right, which the browser
+remembers. Open `site/index.html` locally, or see the published copy
 on GitHub Pages: a workflow (`.github/workflows/pages.yml`) publishes `site/` whenever it changes
 on main.
 

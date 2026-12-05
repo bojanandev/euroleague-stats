@@ -1,5 +1,24 @@
-// Tooltips for chart marks (hover, keyboard focus, tap) and click-to-sort tables.
+// Tooltips for chart marks (hover, keyboard focus, tap), click-to-sort tables and the light / dark switch.
 (function () {
+  const root = document.documentElement;
+  const dark = window.matchMedia('(prefers-color-scheme: dark)');
+  function isDark() {
+    const t = root.getAttribute('data-theme');
+    return t ? t === 'dark' : dark.matches;
+  }
+  const switches = document.querySelectorAll('.theme-switch');
+  function sync() { switches.forEach(function (b) { b.setAttribute('aria-checked', isDark() ? 'true' : 'false'); }); }
+  switches.forEach(function (b) {
+    b.addEventListener('click', function () {
+      const next = isDark() ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      try { localStorage.setItem('elstats-theme', next); } catch (e) {}
+      sync();
+    });
+  });
+  if (dark.addEventListener) dark.addEventListener('change', sync);
+  sync();
+
   const tip = document.getElementById('tip');
   function show(el, x, y) {
     tip.textContent = el.getAttribute('data-tip');
