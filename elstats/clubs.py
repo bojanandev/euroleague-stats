@@ -4,6 +4,7 @@
                                            offensive, defensive and net rating ranks
     site/<season>/team-<CODE>.html         the team's page: player stats tab (default)
     site/<season>/team-<CODE>-shots.html   the team's page: shot chart tab
+    site/<season>/team-<CODE>-lineups.html the team's page: lineups and on/off tab (see lineups.py)
     site/<season>/data/{players,shots}.js  the season's player and shot rows, shared by the team pages
 
 The team pages reuse the season pages' scripts (assets/players.js, assets/shots.js) with the
@@ -16,6 +17,7 @@ from __future__ import annotations
 from html import escape
 from pathlib import Path
 
+from . import lineups as LU
 from . import players as PL
 from . import report as R
 from . import shots as SH
@@ -151,7 +153,7 @@ def _team_head(season: str, t: dict, n: int, tab: str, seasons_with: list[str]) 
         bits.append(f'pace {R.num(t["pace"])} (#{t["pace_rank"]})')
     cur = ' aria-current="page"'
     subtabs = "".join(f'<a href="{club_file(t["code"], k)}"{cur if k == tab else ""}>{label}</a>'
-                      for k, label in (("players", "Player stats"), ("shots", "Shot chart")))
+                      for k, label in (("players", "Player stats"), ("shots", "Shot chart"), ("lineups", "Lineups")))
     return f"""
 {R.tabs("Teams", up="../", season=season)}
 <header class="page-head">
@@ -163,9 +165,18 @@ def _team_head(season: str, t: dict, n: int, tab: str, seasons_with: list[str]) 
 </header>""", opts
 
 
-def render_team(season: str, code: str, tab: str, teams: list[dict], seasons_with: list[str]) -> str:
+def render_team(season: str, code: str, tab: str, teams: list[dict], seasons_with: list[str],
+                stints=None) -> str:
     t = next(x for x in teams if x["code"] == code)
     head, opts = _team_head(season, t, len(teams), tab, seasons_with)
+    if tab == "lineups":
+        import json
+        blob = json.dumps(LU.team_data(season, code, stints), separators=(",", ":")).replace("</", "<\\/")
+        body = f"""{head}
+{LU.main_html(opts)}
+<script type="application/json" id="lineup-data">{blob}</script>
+<script defer src="../assets/lineups.js"></script>"""
+        return R.page(f"{t['short']} lineups · EuroLeague {R.season_label(season)}", body, depth=1)
     if tab == "players":
         main, script, title = PL.main_html(opts, code), "players", "player stats"
     else:
@@ -187,10 +198,11 @@ def build(season: str, seasons: list[str], site_dir: Path) -> list[Path]:
     (out / "clubs.html").write_text(render_clubs(season, seasons))
     teams = club_table(season)
     present = {s: set(R.load("games", s)["home_code"]) for s in seasons}
+    stints = LU.stints(season)
     for t in teams:
         with_team = [s for s in seasons if t["code"] in present[s]]
-        for tab in ("players", "shots"):
+        for tab in ("players", "shots", "lineups"):
             p = out / club_file(t["code"], tab)
-            p.write_text(render_team(season, t["code"], tab, teams, with_team))
+            p.write_text(render_team(season, t["code"], tab, teams, with_team, stints))
             written.append(p)
     return written
