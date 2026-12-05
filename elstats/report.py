@@ -182,8 +182,14 @@ def load_round(season: str, rnd: int, phase: str = "RS") -> RoundData:
     )
 
 
+def has_games_ahead(season: str) -> bool:
+    g = load("games", season)
+    return bool((~g["played"] & g["home_code"].notna() & g["away_code"].notna()).any())
+
+
 def tabs(active: str, *, up: str = "", season: str | None = None) -> str:
-    """Site-wide tab bar: Standings, Teams, Player stats, Team stats, Shot chart, Round reports.
+    """Site-wide tab bar: Standings, Teams, Player stats, Team stats, Shot chart, Round reports, and
+    Predictions and Simulation while the latest season has games ahead.
 
     ``up`` is the path back to the site root ("" or "../"). Season pages link to the same
     season's other tabs; the latest season's standings live at the home page (index.html).
@@ -197,6 +203,8 @@ def tabs(active: str, *, up: str = "", season: str | None = None) -> str:
              ("Team stats", f"{up}{season}/teams.html"),
              ("Shot chart", f"{up}{season}/shots.html"),
              ("Round reports", f"{up}rounds.html" + (f"#{season}" if season != latest else ""))]
+    if latest and has_games_ahead(latest):  # the next round, always the latest season's
+        items += [("Predictions", f"{up}{latest}/predictions.html"), ("Simulation", f"{up}{latest}/simulation.html")]
     links = "".join(f'<a href="{h}"{' aria-current="page"' if t == active else ""}>{t}</a>' for t, h in items)
     return (f'<div class="site-bar"><a class="site-name" href="{up}index.html">EuroLeague stats</a>'
             f'<nav class="tabs" aria-label="Sections">{links}</nav></div>')

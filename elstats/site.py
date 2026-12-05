@@ -11,6 +11,8 @@
     site/<season>/clubs.html           Teams: team cards in standings order, linking to each team's page
     site/<season>/team-<CODE>[-shots].html   one team's player stats and shot chart tabs (see clubs.py)
     site/<season>/data/*.js            player and shot rows shared by the team pages
+    site/<season>/predictions.html     the next round: win chances, key matchups (see predictions.py)
+    site/<season>/simulation.html      the next round played 10,000 times: box scores (see simulation.py)
     site/assets/site.css, site.js      shared styling, tooltips and table sorting
     site/assets/{standings,players,teams,shots}.js   the season pages' tables and charts
 
@@ -28,6 +30,8 @@ from pathlib import Path
 from . import report as R
 from . import clubs as CL
 from . import players as PL
+from . import predictions as PR
+from . import simulation as SIM
 from . import shots as SH
 from . import standings as ST
 from . import teams as T
@@ -88,6 +92,15 @@ def build_season_pages(seasons: list[str] | None = None, site_dir: Path | None =
             written.append(out)
             log.info("wrote %s", out)
         written += CL.build(season, on_disk, site_dir)
+        if season == on_disk[-1]:  # the next round: predictions and simulation, latest season only
+            for name, render in (("predictions.html", PR.render_predictions), ("simulation.html", SIM.render_simulation)):
+                out = site_dir / season / name
+                html = render(season, on_disk)
+                if html is None:
+                    out.unlink(missing_ok=True)
+                    continue
+                out.write_text(html)
+                written.append(out)
     write_assets(site_dir)
     return written
 
@@ -373,6 +386,32 @@ svg.chart .halo { paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
 .subtabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
 h1 .muted { font-weight: 400; }
 main[data-team] > section:first-child > h2:first-child { border-top: 0; margin-top: 16px; }
+
+.pcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 14px; }
+@media (max-width: 560px) { .pcards { grid-template-columns: 1fr; } }
+.pcard { background: var(--surface); border-radius: 12px; padding: 12px 14px; }
+.pcard-head { font-size: 0.8rem; }
+.pteams { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-top: 6px; }
+.pteam { display: flex; align-items: baseline; gap: 8px; color: var(--ink-2); }
+.pteam.right { justify-content: flex-end; }
+.pteam .pname { font-weight: 650; font-size: 1.05rem; }
+.pteam.fav { color: var(--ink); } .pteam.fav .ppct { color: var(--accent); }
+.ppct { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 1.05rem; }
+.pscore { font-variant-numeric: tabular-nums; color: var(--ink-2); font-weight: 600; }
+.pbar { height: 8px; border-radius: 4px; background: var(--down); overflow: hidden; margin: 6px 0 8px; opacity: 0.85; }
+.pbar span { display: block; height: 100%; background: var(--accent); }
+.pverdict { font-size: 0.88rem; }
+.pkey { font-size: 0.88rem; background: var(--bg); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+.pkey .k { display: block; font-size: 0.72rem; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.04em; }
+.rk-inline { font-weight: 700; }
+.ptable { font-size: 0.84rem; } .ptable th, .ptable td { padding: 5px 6px; white-space: normal; }
+.ptable tbody th { text-transform: none; font-size: 0.8rem; }
+.ptable td.num { text-align: left; }
+svg.margin-hist { max-width: 560px; }
+svg.chart .hbar.up { fill: var(--up); } svg.chart .hbar.down { fill: var(--down); }
+svg.chart .mark:hover .hbar { fill: var(--ink); }
+table.simbox td:first-child { white-space: nowrap; }
+.simgame h2 { margin-top: 48px; }
 
 @media (max-width: 600px) {
   body { font-size: 14px; }

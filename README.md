@@ -132,8 +132,8 @@ python -m pytest
 
 ## Season pages: standings and team stats
 
-The site has six tabs: **Standings** (the home page, `site/index.html`, shows the latest
-season), **Teams**, **Player stats**, **Team stats**, **Shot chart** and **Round reports**
+The site has six tabs, plus two while the season has games ahead: **Standings** (the home page,
+`site/index.html`, shows the latest season), **Teams**, **Player stats**, **Team stats**, **Shot chart** and **Round reports**
 (`site/rounds.html`). Each season has a standings page (`site/<season>/standings.html`), a player
 stats page (`players.html`), a team stats page (`teams.html`) and a shot chart (`shots.html`). `refresh` rebuilds the current season's
 pages; `python -m elstats pages` rebuilds every season.
@@ -159,6 +159,23 @@ Teams (`clubs.html`):
   showing every player who played for it) and **Shot chart** (`team-<CODE>-shots.html`, shots taken
   or allowed). Both reuse the season pages' scripts and read the season's rows from
   `site/<season>/data/players.js` and `shots.js`.
+
+Predictions (`predictions.html`, latest season only, the next round):
+
+- For every game: predicted winner and win chance, expected score and pace, home court edge, last
+  5 form and net rating, ORTG / DRTG / pace / 3PA rate with ranks, the **key matchup** (the
+  four-factor edge that moves the expected score most, e.g. one team's offensive rebounding against
+  the other's defensive rebounding) and a player to watch per team (best PIR over his last 5).
+- The model (`elstats/model.py`): recency-weighted team profiles (plus last season's as a fading
+  prior), expected points per 100 blending ratings with the four-factor style matchup, a home edge,
+  and a normal margin. A **Model record** section shows how it did this season and last round,
+  each game predicted only from the games before it.
+
+Simulation (`simulation.html`): every game of the next round played 10,000 times, possession by
+possession and player by player (`elstats/simulation.py`). Win %, average score with an 80% range,
+overtime %, a final-margin chart, and both teams' average box scores (minutes, points, rebounds,
+assists, steals, blocks, turnovers, 2P / 3P / FT), with the chance of 20+ points and of being the
+team's top scorer. Average points are tuned to match the predictions page.
 
 Player stats:
 
