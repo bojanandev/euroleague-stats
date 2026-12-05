@@ -174,31 +174,22 @@
     ['fg3m', '3PM', 'count'], ['u3m', 'UNAST 3PM', 'count', 'Unassisted 3-pointers made'], ['a3p', 'AST\u2019D 3PM%', 'pct', 'Share of his 3-pointers made that were assisted'],
     ['ast', 'AST', 'count', 'Assists he gave']]);
   if (C.a2m === undefined) delete VIEWS.creation;
-  // on/off: the team's net rating with him on the court and on the bench, over the selected games
-  VIEWS.onoff = COMMON.concat([['oposs', 'ON POSS', 'poss', 'Possessions played with him on the court'],
-    ['onortg', 'ON ORTG', 'rate', 'Team points scored per 100 possessions with him on the court'],
-    ['ondrtg', 'ON DRTG', 'rate', 'Team points allowed per 100 possessions with him on the court'],
-    ['onnet', 'ON NET', 'nsigned', 'Team net rating with him on the court'],
-    ['offposs', 'OFF POSS', 'poss', 'Possessions his team played with him on the bench (in the games he played)'],
-    ['offnet', 'OFF NET', 'nsigned', 'Team net rating with him on the bench, in the games he played'],
-    ['swing', 'SWING', 'nsigned', 'On/off swing: ON NET − OFF NET. How much better his team is with him on the court']]);
-  if (!ON) delete VIEWS.onoff;
-  // value: win shares, the wins he produced (Basketball-Reference's method, game by game)
-  VIEWS.value = COMMON.concat([['ows', 'OWS', 'ws', 'Offensive win shares'], ['dws', 'DWS', 'ws', 'Defensive win shares'],
-    ['ws', 'WS', 'ws', 'Win shares: wins he produced, offense plus defense'],
-    ['ws40', 'WS/40', 'ws40', 'Win shares per 40 minutes; 0.090 is about average'],
-    ['pts', 'PTS', 'count'], ['pir', 'PIR', 'count', 'Performance index rating']]);
-  if (C.ows === undefined) delete VIEWS.value;
-  // impact: RAPM, per 100 possessions, fit on every stint of the season (the game filters don't change it)
-  VIEWS.impact = COMMON.concat([['rposs', 'POSS', 'poss', 'Possessions he played this season (all games), the RAPM sample'],
-    ['orapm', 'O-RAPM', 'nsigned', 'Points per 100 possessions he adds on offense, adjusted for teammates and opponents'],
-    ['drapm', 'D-RAPM', 'nsigned', 'Points per 100 possessions he saves on defense, adjusted for teammates and opponents'],
-    ['rapm', 'RAPM', 'nsigned', 'O-RAPM + D-RAPM: his effect on the scoring margin per 100 possessions'],
-    ['pm', '+/−', 'signed', 'Raw plus-minus, for comparison']]);
-  if (!HAS_RAPM) delete VIEWS.impact;
+  // advanced also carries on/off (over the selected games), win shares (totals) and RAPM (fit on the whole season)
+  if (ON) VIEWS.advanced = VIEWS.advanced.concat([
+    ['onnet', 'ON NET', 'nsigned', 'Team net rating per 100 possessions with him on the court'],
+    ['offnet', 'OFF NET', 'nsigned', 'Team net rating per 100 possessions with him on the bench, in the games he played'],
+    ['swing', 'ON/OFF', 'nsigned', 'On/off swing: ON NET − OFF NET. How much better his team is with him on the court']]);
+  if (C.ows !== undefined) VIEWS.advanced = VIEWS.advanced.concat([
+    ['ws', 'WS', 'wst', 'Win shares: wins he produced, offense plus defense (OWS + DWS), over the selected games'],
+    ['ws40', 'WS/40', 'ws40', 'Win shares per 40 minutes; 0.090 is about average']]);
+  if (HAS_RAPM) VIEWS.advanced = VIEWS.advanced.concat([
+    ['orapm', 'O-RAPM', 'nsigned', 'Points per 100 possessions he adds on offense, adjusted for teammates and opponents (whole season)'],
+    ['drapm', 'D-RAPM', 'nsigned', 'Points per 100 possessions he saves on defense, adjusted for teammates and opponents (whole season)'],
+    ['rapm', 'RAPM', 'nsigned', 'O-RAPM + D-RAPM: his effect on the scoring margin per 100 possessions (whole season)']]);
   function value(S, col) {  // number used for sorting and display
     const k = col[0], kind = col[2];
     if (kind === 'int') return S[k];
+    if (kind === 'wst') return x(S, k);  // always a total
     if (kind === 'poss') return M[k] ? M[k](S) : S[k];
     if (M[k]) return M[k](S);
     if (kind === 'cmin') return state.unit === 'total' ? S.cmin : div(S.cmin, S.cgp);
@@ -224,6 +215,7 @@
     if (kind === 'ratio') return f1(v, 2);
     if (kind === 'ws') return f1(v, state.unit === 'game' ? 3 : 2);
     if (kind === 'ws40') return f1(v, 3);
+    if (kind === 'wst') return f1(v, 2);
     const d = state.unit === 'total' && /^c?(count|signed)$/.test(kind) ? 0 : 1;
     const t = f1(v, d);
     return /signed$/.test(kind) && v > 0 ? '+' + t : t;
@@ -238,7 +230,7 @@
     if (state.view === 'clutch') list = list.filter(clutchOk);
     const cols = VIEWS[state.view];
     if (!state.sort || !cols.some(function (c) { return c[0] === state.sort; })) {
-      state.sort = { basic: 'pts', shooting: 'fgm', advanced: 'usg', clutch: 'cpts', creation: 'ufgm', onoff: 'swing', value: 'ws', impact: 'rapm' }[state.view];
+      state.sort = { basic: 'pts', shooting: 'fgm', advanced: 'usg', clutch: 'cpts', creation: 'ufgm' }[state.view];
       state.desc = true;
     }
     const sc = cols.find(function (c) { return c[0] === state.sort; });
@@ -292,16 +284,12 @@
         '. Clutch time: the last 5 minutes of the 4th quarter and overtime with the score within 5. Click a column to sort.';
       return;
     }
-    if (state.view === 'impact') {
-      $('table-note').textContent = list.length + (list.length === 1 ? ' player' : ' players') + ' with at least ' + minGames + ' games and ' + state.mins +
-        ' minutes per game. RAPM is per 100 possessions and fit on every game of the ' + D.label + ' season (λ = ' + D.rapm.lambda +
-        '), so the game filters change who is listed, not the numbers; +/− follows the unit. Click a column to sort.';
-      return;
-    }
-    const flat = state.view === 'advanced' || state.view === 'onoff';
+    const adv = state.view === 'advanced';
     $('table-note').textContent = list.length + (list.length === 1 ? ' player' : ' players') + ' with at least ' + minGames + ' games and ' + state.mins +
-      ' minutes per game' + (flat ? '' : ', ' + unitTxt) + '. ' + (state.view === 'onoff' ? 'Ratings are per 100 possessions over the games he ' +
-      'played; OFF NET needs ' + OFF_MIN + '+ bench possessions. ' : '') + 'Click a column to sort.';
+      ' minutes per game' + (adv ? '' : ', ' + unitTxt) + '. ' + (adv && ON ? 'ON / OFF NET are per 100 possessions over the selected games ' +
+      '(OFF NET needs ' + OFF_MIN + '+ bench possessions). ' : '') + (adv && C.ows !== undefined ? 'WS are totals over the selected games. ' : '') +
+      (adv && HAS_RAPM ? 'RAPM is per 100 possessions and fit on every game of the ' + D.label + ' season (λ = ' + D.rapm.lambda +
+        '), so the filters don\u2019t change it. ' : '') + 'Click a column to sort.';
   }
 
   // ---------------------------------------------------------------- charts
@@ -501,7 +489,7 @@
         state[attr] = b.getAttribute('data-' + attr);
         if (attr === 'view') state.sort = null;  // each view opens on its own default sort
         document.querySelectorAll('[data-' + attr + ']').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
-        $('unit-seg').hidden = state.view === 'advanced' || state.view === 'onoff';
+        $('unit-seg').hidden = state.view === 'advanced';
         render();
       });
     });
@@ -514,7 +502,7 @@
     }).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([body], { type: 'text/csv' }));
-    a.download = 'euroleague-' + D.label + '-players-' + state.view + (state.view !== 'advanced' && state.view !== 'onoff' ? '-' + state.unit : '') + '.csv';
+    a.download = 'euroleague-' + D.label + '-players-' + state.view + (state.view !== 'advanced' ? '-' + state.unit : '') + '.csv';
     document.body.appendChild(a); a.click(); a.remove();
   });
   // remember whether the filters were collapsed (per viewer, best effort)

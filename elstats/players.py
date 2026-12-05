@@ -184,9 +184,6 @@ def main_html(opts: str, team: str | None = None) -> str:
       <button type="button" data-view="advanced" aria-pressed="false">Advanced</button>
       <button type="button" data-view="clutch" aria-pressed="false" title="Last 5 minutes of the 4th quarter and overtime, score within 5">Clutch</button>
       <button type="button" data-view="creation" aria-pressed="false" title="Assisted and unassisted makes: who creates his own shot">Creation</button>
-      <button type="button" data-view="onoff" aria-pressed="false" title="His team's net rating with him on the court and on the bench">On/off</button>
-      <button type="button" data-view="value" aria-pressed="false" title="Win shares: how many wins he produced">Value</button>
-      <button type="button" data-view="impact" aria-pressed="false" title="RAPM: impact on scoring margin, adjusted for teammates and opponents">Impact</button>
     </div>
     <div class="seg" role="group" aria-label="Units" id="unit-seg">
       <button type="button" data-unit="game" aria-pressed="true">Per game</button>
